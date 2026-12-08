@@ -1,0 +1,141 @@
+# Studio roadmap
+
+Everything planned for v1, in build order. Scope comes from `CLAUDE.md`; screens and routes come from
+`design/DESIGN_HANDOFF.md`. Tick a box when the feature is merged with tests, lint and types passing.
+
+Hierarchy: **Topic → Videos → (Script, Voiceover, Render, Repurpose)**.
+
+---
+
+## M0 — Foundation ✅
+
+Goal: two runnable apps with checks in place.
+
+- [x] Monorepo — `web/` (Next.js + shadcn) and `api/` (FastAPI), uv + pnpm workspace
+- [x] Makefile — `install`, `api`, `web`, `test`, `lint`
+- [x] `GET /health` + home page showing whether the API is up
+
+Done when: `make lint && make test` pass and the home page shows "API is up".
+
+## M1 — Infra & data
+
+Goal: real storage and one shared vocabulary between API and web.
+
+- [ ] Docker Compose — Postgres + pgvector, Redis, MinIO; `infra/.env.example`
+- [ ] DB schema + migrations — topics, videos, scenes, clips, renders, assets, jobs
+- [ ] Shared `Status` enum — `done`, `needs_you`, `running`, `not_started`, `failed`, used by API and web
+- [ ] Typed API — Pydantic in/out; web client types generated from OpenAPI into `web/lib/api.ts`
+- [ ] mypy strict on `api/` (and `graph/` once it exists)
+
+Done when: `docker compose up` gives a working DB, and the web client types regenerate from the API.
+
+## M2 — UI shell (mock data)
+
+Goal: every screen in `design/screens` rebuilt in Next.js using typed data from `web/lib/mock.ts`.
+
+- [ ] Studio layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
+- [ ] `/topics` — all-topics grid + new-topic form
+- [ ] `/topics/[topicId]` — videos with 4-stage progress, shared research pack, "why a series" signals
+- [ ] `/topics/[topicId]/analyzing` — live progress view (mocked stream)
+- [ ] Video layout — breadcrumb, title row with page actions, routed stage tabs (Script · Voiceover · Render · Repurpose)
+- [ ] Script screen — scene list, narration editor, sources panel, Approve
+- [ ] Voiceover screen — per-scene clips, stale "Script changed" rows, Kokoro / Qwen clone switch
+- [ ] Render screen — preview, scene timeline (widths ∝ narration, min 40px), word timings, critic log, settings
+- [ ] Repurpose screen — 9:16 shorts + platform cards with `current / limit` and Fits / Too long badges
+- [ ] `StatusDot` / `StatusBadge`, Skeleton loading, error + retry, `aria-current`, phone-width layouts
+
+Done when: all 7 screens match the design at desktop and phone width.
+
+## M3 — Jobs & live progress
+
+Goal: long work runs in workers, and the UI watches it live.
+
+- [ ] Redis job queue + worker process — API returns a job id and never does long work inside a request
+- [ ] SSE progress stream per job; Analyzing screen and render critic log subscribe to it
+- [ ] Token and cost tracking per job; pause and ask when a job passes its budget
+
+Done when: a dummy job's progress streams to the browser and survives a page reload.
+
+## M4 — Topic analysis (LangGraph)
+
+Goal: a topic goes in; a single-video or series decision comes out.
+
+- [ ] `graph/` package — `state.py`, `schemas.py`, `graph.py`, `nodes/`, Postgres checkpointer (`thread_id` = job id)
+- [ ] LLM config — `ChatOllama` (Qwen) with the model chosen per node in config, cloud model optional per node
+- [ ] Prompts as versioned files in `graph/prompts/`, each listing the variables it expects
+- [ ] LangSmith tracing with runs named `{topic_id}/{video_id}/{node}`
+- [ ] Topic analyzer — single video vs series from a scored rubric (structured output, validate, retry ≤ 2)
+
+Done when: creating a topic in the UI runs the analyzer and shows the decision with its scores.
+
+## M5 — Research & fact check
+
+Goal: a sourced research pack shared by all the topic's videos.
+
+- [ ] Research tools — web search/fetch, GitHub, papers (`research/`)
+- [ ] Source store with pgvector
+- [ ] Parallel research workers via `Send` → topic research pack
+- [ ] Fact-check loop — max 2 rounds, records why it stopped; claims without a source are flagged, never stated as fact
+
+Done when: the topic page shows the research pack with sources and fact-check results.
+
+## M6 — Script + human review
+
+Goal: a script per video, in my voice, approved by me before anything renders.
+
+- [ ] Voice and style guide — `voice/style_guide.md`
+- [ ] Script writer per video — scenes with narration; every factual claim carries a `source_id`
+- [ ] Human review with `interrupt()` — edit narration, Approve → `Command(resume=...)` → route to Voiceover
+- [ ] Editing a scene marks only that scene's clip and render as stale
+
+Done when: a script pauses for review, edits are saved, and Approve resumes the graph.
+
+## M7 — Voiceover
+
+Goal: narration audio per scene, with word timings.
+
+- [ ] `TTSProvider` interface — `KokoroTTS` (default, local CPU) and `QwenCloneTTS` (final renders)
+- [ ] Word timestamps per clip (`voice/timestamps.py`)
+- [ ] WAV cache keyed by hash(narration + voice + speed)
+- [ ] "Regenerate changed" redoes only stale clips
+
+Done when: every scene has a playable clip with word timings, and unchanged scenes are never re-synthesised.
+
+## M8 — Render
+
+Goal: a finished video file that passes an automated visual check.
+
+- [ ] `Renderer` interface + HyperFrames backend + scene templates (`render/`)
+- [ ] Render worker; LLM unloaded (`keep_alive=0`) before rendering; no LLM, TTS and render running at the same time
+- [ ] Render cache keyed by hash(composition)
+- [ ] Render critic loop — vision model checks frames, fixes, re-renders (max 3 tries, reason logged)
+- [ ] Remotion backend behind the same interface
+
+Done when: an approved script with voiceover renders to MP4 and the critic log appears in the UI.
+
+## M9 — Repurpose
+
+Goal: one video becomes posts for every platform.
+
+- [ ] 9:16 shorts — ffmpeg cuts and reframes
+- [ ] X thread, LinkedIn post, newsletter, blog post, YouTube metadata
+- [ ] Platform limits in `repurpose/platforms.py`; Fits / Too long checks
+
+Done when: the Repurpose screen shows every asset with its limit check, ready to copy.
+
+## M10 — Quality & evals
+
+Goal: catch regressions when prompts or models change.
+
+- [ ] Unit tests for nodes with fake/scripted LLMs; `@pytest.mark.llm` integration tests against local Ollama
+- [ ] Evals (`evals/`) — hook strength, factual accuracy vs sources, "sounds like me", platform fit, render QA pass rate
+- [ ] Tool-calling and structured-output checks whenever the model or Ollama version changes
+
+Done when: `uv run python -m evals.run_evals` produces a scored report and runs before prompt or model merges.
+
+---
+
+## Out of scope for v1
+
+Not to be built unless asked: auto-posting to platforms, AI avatar, multi-user auth and billing,
+music generation, thumbnail image generation.

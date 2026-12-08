@@ -2,7 +2,7 @@
 
 Studio turns a topic into a researched, fact-checked YouTube video plus repurposed posts
 (shorts, X thread, LinkedIn, newsletter, blog). It is also the build for the "Building SaaS"
-LangChain/LangGraph series.
+LangChain/LangGraph series. See [ROADMAP.md](ROADMAP.md) for what's planned.
 
 The repo has two apps for now:
 
