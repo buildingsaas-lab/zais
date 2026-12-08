@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio — Ep 2 repurpose</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#09090b;background:#fafafa;font-size:14px}
+a{color:#09090b;text-decoration:none}a:hover{color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;border:1px solid #18181b;background:#18181b;color:#fafafa;font:500 14px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+.btn-o{background:#fff;color:#09090b;border-color:#e4e4e7}
+.btn-s{height:32px;padding:0 12px;font-size:13px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;white-space:nowrap}
+.lbl{font-size:14px;font-weight:500;display:block;margin-bottom:6px}
+.inp{width:100%;box-sizing:border-box;border:1px solid #e4e4e7;border-radius:6px;padding:8px 12px;font:14px Inter,sans-serif;color:#09090b;background:#fff}
+.tn{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;color:#3f3f46;font-weight:500;font-size:13px}
+.tn.on{background:#f4f4f5;color:#09090b}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 4px;border-bottom:2px solid transparent;color:#52525b;font-weight:500}
+.tab.on{border-color:#18181b;color:#09090b}
+.mut{color:#52525b}
+.mono{font-family:'JetBrains Mono',monospace}
+.dot{width:8px;height:8px;border-radius:999px;flex:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+  <aside style="flex: 1 1 260px; max-width: 100%; box-sizing: border-box; background: #fff; border-right: 1px solid #e4e4e7; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 16px">
+      <div style="width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">S</div>
+      <div><div style="font-weight: 600">Studio</div><div class="mut" style="font-size: 12px">Building SaaS</div></div>
+    </div>
+    <a class="btn btn-o" href="Main.dc.html#new" style="justify-content: center; margin: 0 4px 12px">+ New topic</a>
+    <a class="tn" href="Main.dc.html">All topics</a>
+    <div class="mut" style="font-size: 12px; font-weight: 500; padding: 14px 10px 6px">Topics</div>
+        <a class="tn" href="Topic.dc.html" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg> LangGraph human-in-the-loop</span><span class="mut" style="font-size: 12px; font-weight: 400">3</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #16a34a"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 1 · Why a human checkpoint</span></a>
+    <a class="tn on" href="Script.dc.html" aria-current="page" style="padding-left: 28px"><span class="dot" style="background: #d97706"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 2 · interrupt() in practice</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #d4d4d8"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 3 · Approvals that survive</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> Kokoro vs voice cloning</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> HyperFrames vs Remotion</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <div style="flex: 1; min-height: 16px"></div>
+    <div style="height: 1px; background: #e4e4e7; margin: 8px 0"></div>
+    <a class="tn" href="#">Voice + style</a>
+    <a class="tn" href="#">Settings</a>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 14px">
+      <nav aria-label="Breadcrumb" class="mut" style="font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap"><a class="mut" href="Main.dc.html">Topics</a><span>/</span><a class="mut" href="Topic.dc.html">LangGraph human-in-the-loop</a><span>/</span><span style="color: #09090b">Ep 2</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px">
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Ep 2 · interrupt() and Command(resume) in practice</h1>
+          <p class="mut" style="margin: 4px 0 0">6 scenes · ~24 min · uses the topic's shared research pack</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-o" type="button">Regenerate all</button><button class="btn" type="button">Download pack</button></div>
+      </div>
+      <nav aria-label="Video stages" style="display: flex; gap: 24px; border-bottom: 1px solid #e4e4e7; flex-wrap: wrap"><a class="tab" href="Script.dc.html"><span class="dot" style="background: #d97706"></span>Script</a><a class="tab" href="Voice.dc.html"><span class="dot" style="background: #d4d4d8"></span>Voiceover</a><a class="tab" href="Render.dc.html"><span class="dot" style="background: #d4d4d8"></span>Render</a><a class="tab on" href="Repurpose.dc.html" aria-current="page"><span class="dot" style="background: #d4d4d8"></span>Repurpose</a></nav>
+    </header>
+    <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Shorts + Reels</h2><p class="mut" style="margin: 4px 0 0; font-size: 13px">Moments picked from the script, cut and reframed to 9:16 with captions</p></div>
+        <span class="badge">3 clips</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px">
+        <sc-for list="{{shorts}}" as="s" hint-placeholder-count="3">
+          <div style="flex: 1 1 260px; display: flex; gap: 14px; align-items: flex-start">
+            <div style="width: 108px; aspect-ratio: 9 / 16; flex: none; border-radius: 6px; background: #09090b; color: #fafafa; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; font-size: 11px; font-weight: 600; line-height: 1.3">{{s.cap}}</div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+              <div style="font-weight: 600">{{s.title}}</div>
+              <div class="mono mut" style="font-size: 12px">{{s.range}}</div>
+              <div class="mut" style="font-size: 13px; line-height: 1.5">{{s.why}}</div>
+              <div style="display: flex; gap: 6px; padding-top: 4px"><button class="btn btn-o btn-s" type="button">Preview</button><button class="btn btn-o btn-s" type="button">Trim</button></div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
+      <sc-for list="{{posts}}" as="p" hint-placeholder-count="5">
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{p.name}}</h2>
+            <span class="badge" style="{{p.badge}}">{{p.status}}</span>
+          </div>
+          <div style="background: #fafafa; border: 1px solid #e4e4e7; border-radius: 6px; padding: 12px; line-height: 1.55; white-space: pre-line; font-size: 13px">{{p.body}}</div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+            <span class="mono mut" style="font-size: 12px">{{p.limit}}</span>
+            <div style="display: flex; gap: 6px"><button class="btn btn-o btn-s" type="button">Copy</button><button class="btn btn-o btn-s" type="button">Regenerate</button></div>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  renderVals() {
+    const ok = 'background:#f0fdf4;border-color:#86efac;color:#166534';
+    const warn = 'background:#fffbeb;border-color:#fcd34d;color:#92400e';
+    return {
+      shorts: [
+        { cap: 'My agent almost shipped a script I never read', title: 'The hook', range: '00:00 – 00:38', why: 'Strongest opener, works with no context.' },
+        { cap: 'One line: interrupt(draft)', title: 'interrupt() in one line', range: '02:44 – 03:31', why: 'The core idea, with the code on screen.' },
+        { cap: 'I killed the server mid-review', title: 'Restart demo', range: '09:12 – 10:05', why: 'Visual payoff, nothing else needed to follow it.' }
+      ],
+      posts: [
+        { name: 'X thread', status: 'Fits', badge: ok, limit: '6 posts · max 271 / 280', body: '1/ My AI agent almost published a script I never read.\n\nSo I made it stop and wait for me. Here is how with LangGraph interrupt().' },
+        { name: 'LinkedIn', status: 'Fits', badge: ok, limit: '1,240 / 3,000 chars', body: 'I am building an AI that makes my YouTube videos.\n\nThe most important feature is not the AI. It is the pause button.' },
+        { name: 'Newsletter', status: 'Fits', badge: ok, limit: '~620 words', body: 'Subject: The pause button my AI needed\n\nThis week I added a human checkpoint to Studio…' },
+        { name: 'Blog post', status: 'Too long', badge: warn, limit: '2,900 words · target 2,000', body: 'Human-in-the-loop with LangGraph: interrupt(), Command(resume) and a Postgres checkpointer' },
+        { name: 'YouTube metadata', status: 'Fits', badge: ok, limit: 'Title 58 / 100 · 6 chapters', body: 'I Made My AI Agent Wait For My Approval (LangGraph interrupt)\n\n00:00 Hook\n02:10 What interrupt() does' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

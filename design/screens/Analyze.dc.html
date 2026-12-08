@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio — Analyzing topic</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#09090b;background:#fafafa;font-size:14px}
+a{color:#09090b;text-decoration:none}a:hover{color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;border:1px solid #18181b;background:#18181b;color:#fafafa;font:500 14px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+.btn-o{background:#fff;color:#09090b;border-color:#e4e4e7}
+.btn-s{height:32px;padding:0 12px;font-size:13px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;white-space:nowrap}
+.lbl{font-size:14px;font-weight:500;display:block;margin-bottom:6px}
+.inp{width:100%;box-sizing:border-box;border:1px solid #e4e4e7;border-radius:6px;padding:8px 12px;font:14px Inter,sans-serif;color:#09090b;background:#fff}
+.tn{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;color:#3f3f46;font-weight:500;font-size:13px}
+.tn.on{background:#f4f4f5;color:#09090b}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 4px;border-bottom:2px solid transparent;color:#52525b;font-weight:500}
+.tab.on{border-color:#18181b;color:#09090b}
+.mut{color:#52525b}
+.mono{font-family:'JetBrains Mono',monospace}
+.dot{width:8px;height:8px;border-radius:999px;flex:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.live{animation:pulse 1.4s ease-in-out infinite}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+  <aside style="flex: 1 1 260px; max-width: 100%; box-sizing: border-box; background: #fff; border-right: 1px solid #e4e4e7; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 16px">
+      <div style="width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">S</div>
+      <div><div style="font-weight: 600">Studio</div><div class="mut" style="font-size: 12px">Building SaaS</div></div>
+    </div>
+    <a class="btn btn-o" href="Main.dc.html#new" style="justify-content: center; margin: 0 4px 12px">+ New topic</a>
+    <a class="tn" href="Main.dc.html">All topics</a>
+    <div class="mut" style="font-size: 12px; font-weight: 500; padding: 14px 10px 6px">Topics</div>
+        <a class="tn" href="Topic.dc.html" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg> LangGraph human-in-the-loop</span><span class="mut" style="font-size: 12px; font-weight: 400">3</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #16a34a"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 1 · Why a human checkpoint</span></a>
+    <a class="tn" href="Script.dc.html" style="padding-left: 28px"><span class="dot" style="background: #d97706"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 2 · interrupt() in practice</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #d4d4d8"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 3 · Approvals that survive</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> Kokoro vs voice cloning</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> HyperFrames vs Remotion</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <div style="flex: 1; min-height: 16px"></div>
+    <div style="height: 1px; background: #e4e4e7; margin: 8px 0"></div>
+    <a class="tn" href="#">Voice + style</a>
+    <a class="tn" href="#">Settings</a>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 14px">
+      <nav aria-label="Breadcrumb" class="mut" style="font-size: 13px; display: flex; gap: 8px"><a class="mut" href="Main.dc.html">Topics</a><span>/</span><span style="color: #09090b">New topic</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px">
+        <div>
+          <div style="display: flex; align-items: center; gap: 10px"><span class="dot live" style="background: #2563eb"></span><span class="mut" style="font-size: 13px; font-weight: 500">Analyzing · 1:42 elapsed · about 2 min left</span></div>
+          <h1 style="margin: 6px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">LangGraph human-in-the-loop</h1>
+          <p class="mut" style="margin: 4px 0 0">You can leave this page. Studio will tell you when the episode plan needs you.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-o" type="button">Cancel</button><button class="btn btn-o" type="button">Run in background</button></div>
+      </div>
+      <div style="height: 6px; border-radius: 999px; background: #f4f4f5"><div style="width: 45%; height: 6px; border-radius: 999px; background: #18181b"></div></div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section class="card" style="flex: 2 1 520px; min-width: 0; padding: 8px 20px">
+        <sc-for list="{{stages}}" as="s" hint-placeholder-count="4">
+          <div style="display: flex; gap: 16px; padding: 16px 0; {{s.border}}">
+            <div style="width: 28px; height: 28px; flex: none; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; {{s.ring}}">{{s.icon}}</div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+                <div><div style="font-weight: 600">{{s.title}}</div><div class="mut" style="font-size: 13px; margin-top: 2px">{{s.desc}}</div></div>
+                <span class="badge" style="{{s.badge}}">{{s.status}}</span>
+              </div>
+              <sc-if value="{{s.showDecision}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; background: #fafafa; border: 1px solid #e4e4e7; border-radius: 6px; font-size: 13px"><span class="badge" style="background: #18181b; color: #fafafa; border-color: #18181b">Series · 3 videos</span><span class="mut">Wide topic, 3 prerequisites, ~70 min of material</span></div>
+              </sc-if>
+              <sc-if value="{{s.showWorkers}}" hint-placeholder-val="{{ false }}">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px">
+                  <sc-for list="{{workers}}" as="w" hint-placeholder-count="4">
+                    <div style="border: 1px solid #e4e4e7; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 500; font-size: 13px">{{w.name}}</span><span class="dot {{w.cls}}" style="background: {{w.dot}}"></span></div>
+                      <div style="height: 4px; border-radius: 999px; background: #f4f4f5"><div style="height: 4px; border-radius: 999px; background: {{w.dot}}; width: {{w.pct}}"></div></div>
+                      <span class="mut" style="font-size: 12px">{{w.note}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Live activity</h2><span class="dot live" style="background: #2563eb"></span></div>
+          <sc-for list="{{log}}" as="l" hint-placeholder-count="6">
+            <div style="display: flex; gap: 10px; font-size: 13px; line-height: 1.45"><span class="mono mut" style="font-size: 12px; flex: none; padding-top: 1px">{{l.t}}</span><span>{{l.msg}}</span></div>
+          </sc-for>
+        </section>
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">So far</h2>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center">
+            <div style="padding: 10px; background: #fafafa; border-radius: 6px"><div style="font-size: 20px; font-weight: 600">11</div><div class="mut" style="font-size: 12px">Sources</div></div>
+            <div style="padding: 10px; background: #fafafa; border-radius: 6px"><div style="font-size: 20px; font-weight: 600">17</div><div class="mut" style="font-size: 12px">Facts</div></div>
+            <div style="padding: 10px; background: #fafafa; border-radius: 6px"><div style="font-size: 20px; font-weight: 600">$0.21</div><div class="mut" style="font-size: 12px">of $1.00 budget</div></div>
+          </div>
+          <a class="btn btn-o btn-s" href="Topic.dc.html" style="justify-content: center">Preview topic page</a>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const done = { ring: 'background:#18181b;color:#fafafa', badge: 'background:#f4f4f5;color:#3f3f46', status: 'Done', icon: '✓' };
+    const run = { ring: 'border:2px solid #2563eb;color:#1e40af', badge: 'background:#eff6ff;border-color:#93c5fd;color:#1e40af', status: 'Running' };
+    const wait = { ring: 'border:1px solid #d4d4d8;color:#71717a', badge: 'color:#71717a', status: 'Waiting' };
+    const line = 'border-top:1px solid #e4e4e7';
+    const stages = [
+      { ...done, title: 'Topic analysis', desc: 'Scope, depth and prerequisites scored', showDecision: true, border: '' },
+      { ...run, icon: '2', title: 'Research', desc: 'Four workers searching in parallel', showWorkers: true, border: line },
+      { ...wait, icon: '3', title: 'Fact check', desc: 'Every fact checked against its source; weak ones go back to research', border: line },
+      { ...wait, icon: '4', title: 'Episode plan', desc: 'Outcomes and outline for each video, then it waits for your OK', border: line }
+    ];
+    const W = (name, note, pct, s) => ({ name, note, pct, dot: s === 'done' ? '#16a34a' : s === 'run' ? '#2563eb' : '#d4d4d8', cls: s === 'run' ? 'live' : '' });
+    return {
+      stages,
+      workers: [W('Web search', '6 sources · done', '100%', 'done'), W('Docs', '3 pages · done', '100%', 'done'), W('GitHub', 'Reading 2 repos', '55%', 'run'), W('Papers', 'Queued', '0%', 'todo')],
+      log: [
+        { t: '1:42', msg: 'GitHub worker reading langgraph examples' },
+        { t: '1:31', msg: 'Docs worker saved 3 pages on interrupt()' },
+        { t: '1:18', msg: 'Web search merged 6 sources, 2 duplicates removed' },
+        { t: '0:52', msg: 'Planner wrote 7 research questions' },
+        { t: '0:20', msg: 'Decided: series of 3 videos' },
+        { t: '0:00', msg: 'Started topic_analyzer' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

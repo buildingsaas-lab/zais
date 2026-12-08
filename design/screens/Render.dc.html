@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio — Ep 2 render</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#09090b;background:#fafafa;font-size:14px}
+a{color:#09090b;text-decoration:none}a:hover{color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;border:1px solid #18181b;background:#18181b;color:#fafafa;font:500 14px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+.btn-o{background:#fff;color:#09090b;border-color:#e4e4e7}
+.btn-s{height:32px;padding:0 12px;font-size:13px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;white-space:nowrap}
+.lbl{font-size:14px;font-weight:500;display:block;margin-bottom:6px}
+.inp{width:100%;box-sizing:border-box;border:1px solid #e4e4e7;border-radius:6px;padding:8px 12px;font:14px Inter,sans-serif;color:#09090b;background:#fff}
+.tn{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;color:#3f3f46;font-weight:500;font-size:13px}
+.tn.on{background:#f4f4f5;color:#09090b}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 4px;border-bottom:2px solid transparent;color:#52525b;font-weight:500}
+.tab.on{border-color:#18181b;color:#09090b}
+.mut{color:#52525b}
+.mono{font-family:'JetBrains Mono',monospace}
+.dot{width:8px;height:8px;border-radius:999px;flex:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 14px">
+      <nav aria-label="Breadcrumb" class="mut" style="font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap"><a class="mut" href="Main.dc.html">Topics</a><span>/</span><a class="mut" href="Topic.dc.html">LangGraph human-in-the-loop</a><span>/</span><span style="color: #09090b">Ep 2</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px">
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Ep 2 · interrupt() and Command(resume) in practice</h1>
+          <p class="mut" style="margin: 4px 0 0">6 scenes · ~24 min · uses the topic's shared research pack</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-o" type="button">Re-render scene</button><a class="btn" href="Repurpose.dc.html">Continue to repurpose</a></div>
+      </div>
+      <nav aria-label="Video stages" style="display: flex; gap: 24px; border-bottom: 1px solid #e4e4e7; flex-wrap: wrap"><a class="tab" href="Script.dc.html"><span class="dot" style="background: #d97706"></span>Script</a><a class="tab" href="Voice.dc.html"><span class="dot" style="background: #d4d4d8"></span>Voiceover</a><a class="tab on" href="Render.dc.html" aria-current="page"><span class="dot" style="background: #d4d4d8"></span>Render</a><a class="tab" href="Repurpose.dc.html"><span class="dot" style="background: #d4d4d8"></span>Repurpose</a></nav>
+    </header>
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section class="card" style="flex: 3 1 520px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+        <div style="aspect-ratio: 16 / 9; border-radius: 6px; background: #09090b; color: #fafafa; display: flex; flex-direction: column; justify-content: flex-end; padding: 32px; box-sizing: border-box; gap: 14px">
+          <div class="mono" style="font-size: 13px; color: #a1a1aa">script_review.py</div>
+          <div class="mono" style="font-size: 18px; line-height: 1.7"><span style="color: #a1a1aa">draft = state["script"]</span><br><span style="background: #3f3f46; padding: 2px 6px; border-radius: 4px">edits = interrupt(draft)</span><br><span style="color: #a1a1aa">return {"script": edits}</span></div>
+          <div style="font-size: 20px; font-weight: 500; text-align: center; padding-top: 12px">…inside my script_review node I call <span style="text-decoration: underline">interrupt()</span></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <button class="btn btn-o" type="button" aria-label="Play" style="width: 36px; padding: 0; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="#09090b" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></button>
+          <span class="mono mut" style="font-size: 13px">02:47 / 23:40</span>
+          <div style="flex: 1; height: 4px; border-radius: 999px; background: #f4f4f5"><div style="width: 12%; height: 4px; border-radius: 999px; background: #18181b"></div></div>
+        </div>
+        <div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px"><span style="font-weight: 600">Timeline</span><span class="mut" style="font-size: 13px">Scene widths follow narration length</span></div>
+          <div style="display: flex; gap: 4px">
+            <sc-for list="{{timeline}}" as="t" hint-placeholder-count="6">
+              <div style="flex: {{t.w}} 1 0; min-width: 40px; border-radius: 4px; padding: 8px 6px; box-sizing: border-box; {{t.style}}">
+                <div class="mono" style="font-size: 11px">{{t.n}}</div>
+                <div style="font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px">
+            <sc-for list="{{words}}" as="w" hint-placeholder-count="8">
+              <span class="mono" style="font-size: 12px; padding: 4px 8px; border-radius: 4px; {{w.style}}">{{w.t}} <span style="color: #71717a">{{w.ts}}</span></span>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+
+      <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Render settings</h2>
+          <div><label class="lbl" for="eng">Engine</label><select class="inp" id="eng"><option>HyperFrames</option><option>Remotion</option></select></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+            <div><label class="lbl" for="res">Resolution</label><select class="inp" id="res"><option>1920 × 1080</option><option>3840 × 2160</option></select></div>
+            <div><label class="lbl" for="fps">Frame rate</label><select class="inp" id="fps"><option>30 fps</option><option>60 fps</option></select></div>
+          </div>
+          <div class="mut" style="font-size: 12px">Voiceover: Kokoro · af_heart (draft). Switch to your clone on the Voiceover tab.</div>
+        </section>
+
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Render critic</h2><span class="badge" style="background: #eff6ff; border-color: #93c5fd; color: #1e40af">Scene 02 · try 2 of 3</span></div>
+          <sc-for list="{{log}}" as="l" hint-placeholder-count="3">
+            <div style="display: flex; gap: 10px; align-items: flex-start">
+              <span style="width: 8px; height: 8px; border-radius: 999px; margin-top: 6px; flex: none; background: {{l.dot}}"></span>
+              <div><div style="font-weight: 500">{{l.title}}</div><div class="mut" style="font-size: 13px; line-height: 1.5">{{l.body}}</div></div>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </main><aside style="flex: 1 1 260px; max-width: 100%; box-sizing: border-box; background: #fff; border-right: 1px solid #e4e4e7; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 16px">
+      <div style="width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">S</div>
+      <div><div style="font-weight: 600">Studio</div><div class="mut" style="font-size: 12px">Building SaaS</div></div>
+    </div>
+    <a class="btn btn-o" href="Main.dc.html#new" style="justify-content: center; margin: 0 4px 12px">+ New topic</a>
+    <a class="tn" href="Main.dc.html">All topics</a>
+    <div class="mut" style="font-size: 12px; font-weight: 500; padding: 14px 10px 6px">Topics</div>
+        <a class="tn" href="Topic.dc.html" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> LangGraph human-in-the-loop</span><span class="mut" style="font-size: 12px; font-weight: 400">3</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #16a34a"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 1 · Why a human checkpoint</span></a>
+    <a class="tn on" href="Script.dc.html" aria-current="page" style="padding-left: 28px"><span class="dot" style="background: #d97706"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 2 · interrupt() in practice</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #d4d4d8"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 3 · Approvals that survive</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg> Kokoro vs voice cloning</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg> HyperFrames vs Remotion</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <div style="flex: 1; min-height: 16px"></div>
+    <div style="height: 1px; background: #e4e4e7; margin: 8px 0"></div>
+    <a class="tn" href="#">Voice + style</a>
+    <a class="tn" href="#">Settings</a>
+  </aside>
+  
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  
+  renderVals() {
+    const vs = [
+      { name: 'Kokoro · af_heart', tag: 'Draft + default', desc: '82M params, runs on CPU, word timestamps built in.' },
+      { name: 'My voice · Qwen clone', tag: 'Final render', desc: 'Sounds like me. Heavier, so it runs only on the final pass.' }
+    ];
+    const on = 'border-color:#18181b;box-shadow:0 0 0 1px #18181b';
+    const sc = [['01', 'Hook', 2], ['02', 'What interrupt() does', 13], ['03', 'Checkpointer setup', 22], ['04', 'Resume after restart', 24], ['05', 'Wiring the UI', 51], ['06', 'Recap', 7]];
+    const ws = [['Inside', '2:44.1'], ['my', '2:44.4'], ['script_review', '2:44.6'], ['node', '2:45.3'], ['I', '2:45.6'], ['call', '2:45.8'], ['interrupt()', '2:46.2'], ['and', '2:47.0'], ['pass', '2:47.2']];
+    return {
+      voices: vs.map((v, i) => ({ ...v, style: i === this.state.voice ? on : '', pick: () => this.setState({ voice: i }) })),
+      timeline: sc.map(([n, title, w], i) => ({ n, title, w, style: i === 1 ? 'background:#18181b;color:#fafafa' : 'background:#f4f4f5;color:#09090b' })),
+      words: ws.map(([t, ts]) => ({ t, ts, style: t === 'interrupt()' ? 'background:#18181b;color:#fafafa' : 'background:#f4f4f5' })),
+      log: [
+        { dot: '#16a34a', title: 'Voice synced', body: '412 word timestamps from Kokoro, 0 gaps.' },
+        { dot: '#d97706', title: 'Try 1 failed: code too small', body: 'Frame 02:51, code reads at 14px on a 1080p frame. Raised to 18px.' },
+        { dot: '#2563eb', title: 'Try 2 rendering', body: 'Composition hash changed, cached scenes 01 and 03 reused.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

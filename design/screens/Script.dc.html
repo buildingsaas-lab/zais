@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio — Ep 2 script</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#09090b;background:#fafafa;font-size:14px}
+a{color:#09090b;text-decoration:none}a:hover{color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;border:1px solid #18181b;background:#18181b;color:#fafafa;font:500 14px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+.btn-o{background:#fff;color:#09090b;border-color:#e4e4e7}
+.btn-s{height:32px;padding:0 12px;font-size:13px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;white-space:nowrap}
+.lbl{font-size:14px;font-weight:500;display:block;margin-bottom:6px}
+.inp{width:100%;box-sizing:border-box;border:1px solid #e4e4e7;border-radius:6px;padding:8px 12px;font:14px Inter,sans-serif;color:#09090b;background:#fff}
+.tn{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;color:#3f3f46;font-weight:500;font-size:13px}
+.tn.on{background:#f4f4f5;color:#09090b}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 4px;border-bottom:2px solid transparent;color:#52525b;font-weight:500}
+.tab.on{border-color:#18181b;color:#09090b}
+.mut{color:#52525b}
+.mono{font-family:'JetBrains Mono',monospace}
+.dot{width:8px;height:8px;border-radius:999px;flex:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+  <aside style="flex: 1 1 260px; max-width: 100%; box-sizing: border-box; background: #fff; border-right: 1px solid #e4e4e7; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 16px">
+      <div style="width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">S</div>
+      <div><div style="font-weight: 600">Studio</div><div class="mut" style="font-size: 12px">Building SaaS</div></div>
+    </div>
+    <a class="btn btn-o" href="Main.dc.html#new" style="justify-content: center; margin: 0 4px 12px">+ New topic</a>
+    <a class="tn" href="Main.dc.html">All topics</a>
+    <div class="mut" style="font-size: 12px; font-weight: 500; padding: 14px 10px 6px">Topics</div>
+        <a class="tn" href="Topic.dc.html" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg> LangGraph human-in-the-loop</span><span class="mut" style="font-size: 12px; font-weight: 400">3</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #16a34a"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 1 · Why a human checkpoint</span></a>
+    <a class="tn on" href="Script.dc.html" aria-current="page" style="padding-left: 28px"><span class="dot" style="background: #d97706"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 2 · interrupt() in practice</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #d4d4d8"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 3 · Approvals that survive</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> Kokoro vs voice cloning</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> HyperFrames vs Remotion</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <div style="flex: 1; min-height: 16px"></div>
+    <div style="height: 1px; background: #e4e4e7; margin: 8px 0"></div>
+    <a class="tn" href="#">Voice + style</a>
+    <a class="tn" href="#">Settings</a>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 14px">
+      <nav aria-label="Breadcrumb" class="mut" style="font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap"><a class="mut" href="Main.dc.html">Topics</a><span>/</span><a class="mut" href="Topic.dc.html">LangGraph human-in-the-loop</a><span>/</span><span style="color: #09090b">Ep 2</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px">
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Ep 2 · interrupt() and Command(resume) in practice</h1>
+          <p class="mut" style="margin: 4px 0 0">6 scenes · ~24 min · uses the topic's shared research pack</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-o" type="button">Request changes</button><a class="btn" href="Voice.dc.html">Approve + make voiceover</a></div>
+      </div>
+      <nav aria-label="Video stages" style="display: flex; gap: 24px; border-bottom: 1px solid #e4e4e7; flex-wrap: wrap"><a class="tab on" href="Script.dc.html" aria-current="page"><span class="dot" style="background: #d97706"></span>Script</a><a class="tab" href="Voice.dc.html"><span class="dot" style="background: #d4d4d8"></span>Voiceover</a><a class="tab" href="Render.dc.html"><span class="dot" style="background: #d4d4d8"></span>Render</a><a class="tab" href="Repurpose.dc.html"><span class="dot" style="background: #d4d4d8"></span>Repurpose</a></nav>
+    </header>
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section class="card" style="flex: 1 1 240px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+        <div style="padding: 4px 12px 8px; display: flex; justify-content: space-between"><span style="font-weight: 600">Scenes</span><span class="mut" style="font-size: 13px">6 · ~24 min</span></div>
+        <sc-for list="{{scenes}}" as="sc" hint-placeholder-count="6">
+          <button class="scene" type="button" style="{{sc.style}}" onClick="{{sc.pick}}">
+            <span class="mut" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; padding-top: 2px">{{sc.n}}</span>
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">{{sc.title}}</span><span class="mut" style="font-size: 12px">{{sc.meta}}</span></span>
+          </button>
+        </sc-for>
+      </section>
+
+      <section class="card" style="flex: 3 1 420px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 600">Scene {{cur.n}} · {{cur.title}}</h2>
+          <span class="badge">{{cur.meta}}</span>
+        </div>
+        <div>
+          <label class="lbl" for="narr">Narration</label>
+          <textarea class="inp" id="narr" rows="7" style="resize: vertical; line-height: 1.6">{{cur.narration}}</textarea>
+          <div class="mut" style="font-size: 12px; margin-top: 6px">{{cur.words}} words · reads in about {{cur.secs}} at 1.0× with Kokoro af_heart</div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+          <div><label class="lbl" for="vis">Visual</label><select class="inp" id="vis"><option>{{cur.visual}}</option><option>Diagram</option><option>Title card</option><option>Chart</option><option>Screen recording</option></select></div>
+          <div><label class="lbl" for="hl">Highlight on word</label><input class="inp" id="hl" value="{{cur.highlight}}" style="font-family: 'JetBrains Mono', monospace"></div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-o" type="button">Rewrite hook</button><button class="btn btn-o" type="button">Shorter</button><button class="btn btn-o" type="button">More like me</button></div>
+      </section>
+
+      <section class="card" style="flex: 1 1 280px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Sources for this scene</h2><p class="mut" style="margin: 4px 0 0; font-size: 13px">Every claim links to one</p></div>
+        <sc-for list="{{facts}}" as="f" hint-placeholder-count="3">
+          <div style="{{f.box}}">
+            <div style="display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px"><span class="badge" style="{{f.badge}}">{{f.conf}}</span><span class="mut" style="font-size: 12px">{{f.src}}</span></div>
+            <div style="line-height: 1.5">{{f.claim}}</div>
+          </div>
+        </sc-for>
+        <button class="btn btn-o" type="button" style="justify-content: center">Send flagged fact back to research</button>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  constructor(p) { super(p); this.state = { picked: 2 }; }
+  renderVals() {
+    const data = [
+      { n: '01', title: 'Hook', meta: 'Title card · 0:20', visual: 'Title card', highlight: 'paused', narration: 'Last week my agent almost published a script I never read. So I made it stop and wait for me.' },
+      { n: '02', title: 'What interrupt() does', meta: 'Code · 2:10', visual: 'Code walkthrough', highlight: 'interrupt(', narration: 'Here is the whole trick. Inside my script_review node I call interrupt() and pass it the draft. The graph saves its state to Postgres and stops. When I click approve in the UI, I send Command(resume=...) with my edits, and the same thread picks up exactly where it left off.' },
+      { n: '03', title: 'Checkpointer setup', meta: 'Code · 3:40', visual: 'Code walkthrough', highlight: 'PostgresSaver', narration: 'None of this works without a checkpointer, so let me wire one up.' },
+      { n: '04', title: 'Resume after restart', meta: 'Screen · 4:00', visual: 'Screen recording', highlight: 'restart', narration: 'Now I kill the server mid-review and bring it back.' },
+      { n: '05', title: 'Wiring the UI', meta: 'Screen · 8:30', visual: 'Screen recording', highlight: 'approve', narration: 'The approve button is one POST to my FastAPI resume endpoint.' },
+      { n: '06', title: 'Recap + next episode', meta: 'Title card · 1:10', visual: 'Title card', highlight: 'next', narration: 'In the next episode the approval survives a full deploy.' }
+    ];
+    const picked = this.state.picked;
+    const scenes = data.map((d, i) => ({ ...d, style: i === picked ? 'background:#f4f4f5;border-color:#e4e4e7' : '', pick: () => this.setState({ picked: i }) }));
+    const cur = data[picked];
+    const words = cur.narration.split(/\s+/).length;
+    const done = 'background:#f4f4f5;color:#3f3f46';
+    const now = 'background:#18181b;color:#fafafa;border-color:#18181b';
+    const todo = 'color:#71717a';
+    return {
+      scenes, cur: { ...cur, words, secs: Math.max(1, Math.round(words / 2.6)) + 's' },
+      steps: [
+        { label: '✓ Topic', style: done }, { label: '✓ Research', style: done }, { label: '✓ Fact check', style: done },
+        { label: '✓ Script', style: done }, { label: 'Review', style: now }, { label: 'Visuals', style: todo }, { label: 'Voice', style: todo }, { label: 'Render', style: todo }, { label: 'Repurpose', style: todo }
+      ],
+      facts: [
+        { conf: 'High', src: 'LangGraph docs', claim: 'interrupt() pauses the graph and surfaces a value to the client.', badge: 'background:#f0fdf4;border-color:#86efac;color:#166534', box: 'padding:12px;border:1px solid #e4e4e7;border-radius:6px' },
+        { conf: 'High', src: 'LangGraph docs', claim: 'Resuming needs a checkpointer and the same thread_id.', badge: 'background:#f0fdf4;border-color:#86efac;color:#166534', box: 'padding:12px;border:1px solid #e4e4e7;border-radius:6px' },
+        { conf: 'Low · flagged', src: 'Blog post, 2025', claim: 'State is always saved to Postgres automatically.', badge: 'background:#fffbeb;border-color:#fcd34d;color:#92400e', box: 'padding:12px;border:1px solid #fcd34d;border-radius:6px;background:#fffbeb' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

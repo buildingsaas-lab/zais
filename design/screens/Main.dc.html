@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio — Topics</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#09090b;background:#fafafa;font-size:14px}
+a{color:#09090b;text-decoration:none}a:hover{color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;border:1px solid #18181b;background:#18181b;color:#fafafa;font:500 14px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+.btn-o{background:#fff;color:#09090b;border-color:#e4e4e7}
+.btn-s{height:32px;padding:0 12px;font-size:13px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;white-space:nowrap}
+.lbl{font-size:14px;font-weight:500;display:block;margin-bottom:6px}
+.inp{width:100%;box-sizing:border-box;border:1px solid #e4e4e7;border-radius:6px;padding:8px 12px;font:14px Inter,sans-serif;color:#09090b;background:#fff}
+.tn{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;color:#3f3f46;font-weight:500;font-size:13px}
+.tn.on{background:#f4f4f5;color:#09090b}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 4px;border-bottom:2px solid transparent;color:#52525b;font-weight:500}
+.tab.on{border-color:#18181b;color:#09090b}
+.mut{color:#52525b}
+.mono{font-family:'JetBrains Mono',monospace}
+.dot{width:8px;height:8px;border-radius:999px;flex:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+  <aside style="flex: 1 1 260px; max-width: 100%; box-sizing: border-box; background: #fff; border-right: 1px solid #e4e4e7; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 16px">
+      <div style="width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">S</div>
+      <div><div style="font-weight: 600">Studio</div><div class="mut" style="font-size: 12px">Building SaaS</div></div>
+    </div>
+    <a class="btn btn-o" href="Main.dc.html#new" style="justify-content: center; margin: 0 4px 12px">+ New topic</a>
+    <a class="tn on" href="Main.dc.html">All topics</a>
+    <div class="mut" style="font-size: 12px; font-weight: 500; padding: 14px 10px 6px">Topics</div>
+        <a class="tn" href="Topic.dc.html" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg> LangGraph human-in-the-loop</span><span class="mut" style="font-size: 12px; font-weight: 400">3</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #16a34a"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 1 · Why a human checkpoint</span></a>
+    <a class="tn" href="Script.dc.html" style="padding-left: 28px"><span class="dot" style="background: #d97706"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 2 · interrupt() in practice</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #d4d4d8"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 3 · Approvals that survive</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> Kokoro vs voice cloning</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> HyperFrames vs Remotion</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <div style="flex: 1; min-height: 16px"></div>
+    <div style="height: 1px; background: #e4e4e7; margin: 8px 0"></div>
+    <a class="tn" href="#">Voice + style</a>
+    <a class="tn" href="#">Settings</a>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+      <div>
+        <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Topics</h1>
+        <p class="mut" style="margin: 4px 0 0">Each topic holds its research and the videos made from it.</p>
+      </div>
+      <input class="inp" aria-label="Search topics" placeholder="Search topics" style="max-width: 260px">
+    </header>
+
+    <section id="new" class="card" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 600">New topic</h2>
+        <span class="mut" style="font-size: 13px">Studio decides single video or series, then researches it once for every video</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: end">
+        <div style="grid-column: span 2"><label class="lbl" for="topic">Topic</label><input class="inp" id="topic" placeholder="What should the video teach?"></div>
+        <div><label class="lbl" for="len">Target length</label><select class="inp" id="len"><option>20–30 min</option><option>10–15 min</option><option>45+ min</option></select></div>
+        <div><label class="lbl" for="aud">Audience</label><select class="inp" id="aud"><option>Intermediate devs</option><option>Beginners</option><option>Advanced</option></select></div>
+      </div>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center"><a class="btn" href="Analyze.dc.html">Analyze topic</a><button class="btn btn-o" type="button">Add notes and links</button></div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+      <sc-for list="{{topics}}" as="t" hint-placeholder-count="3">
+        <a class="card" href="{{t.href}}" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; color: #09090b">
+          <div style="display: flex; justify-content: space-between; gap: 12px; align-items: flex-start">
+            <div><div style="font-size: 16px; font-weight: 600">{{t.title}}</div><div class="mut" style="font-size: 13px; margin-top: 2px">{{t.updated}}</div></div>
+            <span class="badge">{{t.format}}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #e4e4e7; padding-top: 12px">
+            <sc-for list="{{t.videos}}" as="v" hint-placeholder-count="2">
+              <div style="display: flex; align-items: center; gap: 10px; font-size: 13px">
+                <span class="dot" style="background: {{v.dot}}"></span>
+                <span style="flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{v.title}}</span>
+                <span class="mut">{{v.stage}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </a>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const D = { done: '#16a34a', you: '#d97706', run: '#2563eb', todo: '#d4d4d8' };
+    const v = (title, stage, s) => ({ title, stage, dot: D[s] });
+    return { topics: [
+      { title: 'LangGraph human-in-the-loop', href: 'Topic.dc.html', format: 'Series · 3', updated: 'Updated just now', videos: [v('Ep 1 · Why a human checkpoint', 'Published', 'done'), v('Ep 2 · interrupt() in practice', 'Script needs you', 'you'), v('Ep 3 · Approvals that survive', 'Not started', 'todo')] },
+      { title: 'Kokoro vs voice cloning', href: '#', format: 'Single', updated: 'Updated 12 min ago', videos: [v('Kokoro vs voice cloning for creators', 'Rendering', 'run')] },
+      { title: 'HyperFrames vs Remotion', href: '#', format: 'Single', updated: 'Updated 1 h ago', videos: [v('HyperFrames vs Remotion for agents', 'Script needs you', 'you')] },
+      { title: 'Pydantic Evals', href: '#', format: 'Single', updated: 'Yesterday', videos: [v('What are evals', 'Published', 'done')] }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

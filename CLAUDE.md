@@ -1,0 +1,118 @@
+# CLAUDE.md — Studio (AI Content Studio)
+
+Studio turns a topic into a researched, fact-checked YouTube video plus repurposed posts.
+It is also the build for the "Building SaaS" LangChain/LangGraph series, so code should be
+clean enough to show on camera: small files, clear names, no clever tricks.
+
+## Scope (v1)
+
+In scope:
+- Topic → single video or series decision (scored rubric, structured output)
+- Research (parallel workers) → fact check → script per video, in my voice
+- Human review of every script before anything renders (LangGraph `interrupt()`)
+- Voiceover per scene with word timestamps (Kokoro default, Qwen voice clone optional)
+- Visuals + render with HyperFrames (Remotion as a second backend behind the same interface)
+- Render critic loop (vision model checks frames, fixes, re-renders, max 3 tries)
+- Repurposing: 9:16 shorts, X thread, LinkedIn, newsletter, blog, YouTube metadata
+
+Out of scope for v1 (do not build unless asked): auto-posting to platforms, AI avatar,
+multi-user auth and billing, music generation, thumbnail image generation.
+
+Hierarchy: **Topic → Videos → (Script, Voiceover, Render, Repurpose)**. A topic owns the shared
+research pack; each video owns its scenes, audio clips, renders and repurposed assets.
+
+## Stack
+
+- Web: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui (zinc, radius 0.5rem), lucide-react
+- API: FastAPI (Python 3.12), SSE for job progress
+- Agents: LangChain v1 + LangGraph (StateGraph, `Send`, `interrupt`, Postgres checkpointer), LangSmith tracing
+- LLM: local Qwen4-35B-A3B via Ollama (`ChatOllama`), model chosen per node in config; cloud model optional per node
+- TTS: Kokoro-82M (local, CPU) behind `TTSProvider`; `QwenCloneTTS` for final renders
+- Render: HyperFrames CLI workers; ffmpeg for cuts and 9:16 reframes
+- Data: Postgres + pgvector, Redis (job queue), MinIO/S3 (media)
+- Tooling: `uv` (Python), `pnpm` (web), Docker Compose for infra
+
+## Repo structure
+
+```
+web/          Next.js app (routes below), components/ui = shadcn, lib/api.ts = typed client
+api/          FastAPI: routers/ (topics, videos, jobs, assets), sse.py, deps.py
+graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py, nodes/ (one file per node), prompts/
+research/     search/fetch/github/papers tools, source store
+voice/        tts.py (TTSProvider, KokoroTTS, QwenCloneTTS), timestamps.py, style_guide.md
+render/       renderer.py (interface), hyperframes_backend.py, remotion_backend.py, templates/
+repurpose/    shorts.py, platforms.py (limits per platform)
+workers/      queue.py, render_worker.py, tts_worker.py
+evals/        datasets/, judges.py, run_evals.py
+design/       DESIGN_HANDOFF.md + screens/*.dc.html (visual source of truth for the UI)
+infra/        docker-compose.yml, Dockerfiles, .env.example
+```
+
+Web routes: `/topics`, `/topics/[topicId]/analyzing`, `/topics/[topicId]`,
+`/topics/[topicId]/videos/[videoId]/{script,voice,render,repurpose}`.
+
+## Commands
+
+Keep this list accurate. Run everything from the repo root.
+- Install: `make install` (`uv sync` + `pnpm install`)
+- API: `make api` → `uv run fastapi dev api/main.py` (http://localhost:8000)
+- Web: `make web` → `pnpm --dir web dev` (http://localhost:3000)
+- Tests: `make test` → `uv run pytest` · `pnpm --dir web test` (placeholder until the first web test)
+- Lint/format: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `pnpm --dir web lint` · `pnpm --dir web typecheck`
+- Format (write): `uv run ruff format .`
+- Web build: `pnpm --dir web build`
+
+Not set up yet (add when the package exists):
+- Infra: `docker compose -f infra/docker-compose.yml up -d`
+- Python types: `uv run mypy graph api`
+- Evals: `uv run python -m evals.run_evals`
+- Local model: `ollama pull qwen4`
+
+## How to work in this repo
+
+- Plan first for anything touching more than one package; write the plan, then implement.
+- Small, reviewable steps. After each milestone, stop and summarise what changed.
+- Match the design in `design/` for UI work. Read `design/DESIGN_HANDOFF.md` before touching `web/`.
+- Never commit secrets. Config comes from env (`.env`, see `infra/.env.example`).
+- Ask before adding a new dependency, changing a schema in `graph/schemas.py`, or changing a DB migration.
+- Run tests, lint and types before saying a task is done.
+
+## Best practices
+
+### LangGraph / LLM
+- Every node returns typed data: Pydantic models in `graph/schemas.py`, `with_structured_output`, validate, retry on failure (max 2).
+- One node = one job. Nodes are pure functions of state + injected deps; no hidden globals.
+- Loops always have a hard cap (fact check: 2 rounds, render critic: 3 tries) and record why they stopped.
+- Human-in-the-loop uses `interrupt()` + `Command(resume=...)` with the Postgres checkpointer; the same `thread_id` is the job id.
+- Model choice lives in config per node (`MODEL_SCRIPT`, `MODEL_RESEARCH`, …), never hard-coded.
+- Prompts live in `graph/prompts/` as files, versioned, with the variables they expect listed at the top.
+- Every factual claim in a script carries a `source_id`. No source → flagged, never stated as fact.
+- Track tokens and cost per job; stop and ask when a job passes its budget.
+- Trace everything in LangSmith; name runs `{topic_id}/{video_id}/{node}`.
+
+### Local models
+- Assume one local model at a time. Unload the LLM (`keep_alive=0`) before render jobs; don't run LLM, TTS and render concurrently on one machine.
+- Keep thinking mode on for agentic/coding-style nodes, off for short classification and repurposing.
+- Test tool calling and structured output against our schemas whenever the model or Ollama version changes.
+
+### Jobs, media and APIs
+- Long work runs in workers, never inside a request. API returns a job id; progress goes over SSE.
+- Make steps idempotent: cache WAVs by hash(narration + voice + speed), renders by hash(composition).
+- Editing a scene's narration marks only that scene's clip and render as stale.
+- Status values come from one shared enum (`done`, `needs_you`, `running`, `not_started`, `failed`) used by API and web.
+- API responses are typed (Pydantic in, Pydantic out); generate the web client types from OpenAPI.
+
+### Frontend
+- shadcn components first; no custom styling where a component exists.
+- Server components by default; client components only for interactivity and live job state.
+- Every page works at phone width; real buttons/links; `aria-current` on active nav and tabs; text contrast ≥ 4.5:1.
+- Loading states use `Skeleton`; errors show a clear message and a retry.
+
+### Testing and evals
+- Unit-test nodes with fake/scripted LLMs (no network, no cost). Integration tests hit local Ollama only when marked `@pytest.mark.llm`.
+- Evals cover: hook strength, factual accuracy vs sources, "sounds like me", platform-fit, render QA pass rate. Run before merging prompt or model changes.
+
+### Style
+- Python: ruff + mypy strict on `graph/` and `api/`; type hints everywhere; small functions.
+- TypeScript: strict mode; no `any`; colocate components with their route when used once.
+- Names describe what things are in the product (topic, video, scene, clip, render), not implementation details.

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio — LangGraph human-in-the-loop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#09090b;background:#fafafa;font-size:14px}
+a{color:#09090b;text-decoration:none}a:hover{color:#3f3f46}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;border:1px solid #18181b;background:#18181b;color:#fafafa;font:500 14px Inter,sans-serif;cursor:pointer;box-sizing:border-box}
+.btn-o{background:#fff;color:#09090b;border-color:#e4e4e7}
+.btn-s{height:32px;padding:0 12px;font-size:13px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;white-space:nowrap}
+.lbl{font-size:14px;font-weight:500;display:block;margin-bottom:6px}
+.inp{width:100%;box-sizing:border-box;border:1px solid #e4e4e7;border-radius:6px;padding:8px 12px;font:14px Inter,sans-serif;color:#09090b;background:#fff}
+.tn{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px;border-radius:6px;color:#3f3f46;font-weight:500;font-size:13px}
+.tn.on{background:#f4f4f5;color:#09090b}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 4px;border-bottom:2px solid transparent;color:#52525b;font-weight:500}
+.tab.on{border-color:#18181b;color:#09090b}
+.mut{color:#52525b}
+.mono{font-family:'JetBrains Mono',monospace}
+.dot{width:8px;height:8px;border-radius:999px;flex:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh">
+  <aside style="flex: 1 1 260px; max-width: 100%; box-sizing: border-box; background: #fff; border-right: 1px solid #e4e4e7; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 16px">
+      <div style="width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">S</div>
+      <div><div style="font-weight: 600">Studio</div><div class="mut" style="font-size: 12px">Building SaaS</div></div>
+    </div>
+    <a class="btn btn-o" href="Main.dc.html#new" style="justify-content: center; margin: 0 4px 12px">+ New topic</a>
+    <a class="tn" href="Main.dc.html">All topics</a>
+    <div class="mut" style="font-size: 12px; font-weight: 500; padding: 14px 10px 6px">Topics</div>
+        <a class="tn on" href="Topic.dc.html" aria-current="page" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg> LangGraph human-in-the-loop</span><span class="mut" style="font-size: 12px; font-weight: 400">3</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #16a34a"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 1 · Why a human checkpoint</span></a>
+    <a class="tn" href="Script.dc.html" style="padding-left: 28px"><span class="dot" style="background: #d97706"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 2 · interrupt() in practice</span></a>
+    <a class="tn" href="#" style="padding-left: 28px"><span class="dot" style="background: #d4d4d8"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Ep 3 · Approvals that survive</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> Kokoro vs voice cloning</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <a class="tn" href="#" style="padding-left: 10px"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg> HyperFrames vs Remotion</span><span class="mut" style="font-size: 12px; font-weight: 400">1</span></a>
+    <div style="flex: 1; min-height: 16px"></div>
+    <div style="height: 1px; background: #e4e4e7; margin: 8px 0"></div>
+    <a class="tn" href="#">Voice + style</a>
+    <a class="tn" href="#">Settings</a>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 14px">
+      <nav aria-label="Breadcrumb" class="mut" style="font-size: 13px; display: flex; gap: 8px"><a class="mut" href="Main.dc.html">Topics</a><span>/</span><span style="color: #09090b">LangGraph human-in-the-loop</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px">
+        <div>
+          <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">LangGraph human-in-the-loop</h1>
+          <p class="mut" style="margin: 4px 0 0">Series · 3 videos · intermediate devs · one research pack shared by every video</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-o" type="button">Re-run research</button><button class="btn" type="button">+ Add video</button></div>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section class="card" style="flex: 2 1 520px; min-width: 0; overflow: hidden">
+        <div style="padding: 18px 20px; border-bottom: 1px solid #e4e4e7; display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Videos</h2><span class="mut" style="font-size: 13px">Script → Voiceover → Render → Repurpose</span></div>
+        <sc-for list="{{videos}}" as="v" hint-placeholder-count="3">
+          <div style="padding: 18px 20px; border-top: 1px solid #e4e4e7; display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+            <div style="flex: 1 1 260px; min-width: 0">
+              <div style="display: flex; gap: 8px; align-items: center"><span class="badge">Ep {{v.n}}</span><span style="font-weight: 600">{{v.title}}</span></div>
+              <div class="mut" style="font-size: 13px; margin-top: 4px">{{v.meta}}</div>
+            </div>
+            <div style="flex: 1 1 260px; display: flex; gap: 4px">
+              <sc-for list="{{v.stages}}" as="s" hint-placeholder-count="4">
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 6px"><div style="height: 6px; border-radius: 999px; background: {{s.c}}"></div><span class="mut" style="font-size: 11px">{{s.l}}</span></div>
+              </sc-for>
+            </div>
+            <a class="btn btn-o btn-s" href="{{v.href}}">{{v.cta}}</a>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Research pack</h2><span class="badge">Shared</span></div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center">
+            <div style="padding: 10px; background: #fafafa; border-radius: 6px"><div style="font-size: 20px; font-weight: 600">24</div><div class="mut" style="font-size: 12px">Facts</div></div>
+            <div style="padding: 10px; background: #fafafa; border-radius: 6px"><div style="font-size: 20px; font-weight: 600">11</div><div class="mut" style="font-size: 12px">Sources</div></div>
+            <div style="padding: 10px; background: #fffbeb; border-radius: 6px"><div style="font-size: 20px; font-weight: 600; color: #92400e">1</div><div style="font-size: 12px; color: #92400e">Flagged</div></div>
+          </div>
+          <button class="btn btn-o btn-s" type="button" style="justify-content: center">Open research</button>
+        </section>
+        <section class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Why a series</h2>
+          <sc-for list="{{signals}}" as="s" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 500">{{s.name}}</span><span class="mut">{{s.value}}</span></div>
+              <div style="height: 6px; border-radius: 999px; background: #f4f4f5"><div style="height: 6px; border-radius: 999px; background: #18181b; width: {{s.pct}}"></div></div>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = { done: '#16a34a', you: '#d97706', run: '#2563eb', todo: '#e4e4e7' };
+    const st = (a) => ['Script', 'Voice', 'Render', 'Repurpose'].map((l, i) => ({ l, c: C[a[i]] }));
+    return {
+      videos: [
+        { n: 1, title: 'Why agents need a human checkpoint', meta: 'Published · 18 min', stages: st(['done', 'done', 'done', 'done']), href: '#', cta: 'View' },
+        { n: 2, title: 'interrupt() and Command(resume) in practice', meta: 'Script waiting for your review', stages: st(['you', 'todo', 'todo', 'todo']), href: 'Script.dc.html', cta: 'Review script' },
+        { n: 3, title: 'Approvals that survive a server restart', meta: 'Not started', stages: st(['todo', 'todo', 'todo', 'todo']), href: '#', cta: 'Write script' }
+      ],
+      signals: [
+        { name: 'Topic breadth', value: 'Wide', pct: '78%' }, { name: 'Prerequisites', value: '3 concepts', pct: '60%' },
+        { name: 'Estimated runtime', value: '~70 min', pct: '85%' }, { name: 'Distinct outcomes', value: '3', pct: '66%' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
