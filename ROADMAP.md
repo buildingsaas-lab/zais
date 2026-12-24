@@ -95,16 +95,18 @@ Goal: a script per video, in my voice, approved by me before anything renders.
 
 Done when: a script pauses for review, edits are saved, and Approve resumes the graph.
 
-## M7 — Voiceover
+## M7 — Voiceover ✅
 
 Goal: narration audio per scene, with word timings.
 
-- [ ] `TTSProvider` interface — `KokoroTTS` (default, local CPU) and `QwenCloneTTS` (final renders);
-      pin `torch<2.10`, ship the spaCy `en_core_web_sm` wheel, espeak-ng in setup docs
-- [ ] Word timings via alignment to the script (`voice/timestamps.py`) — Kokoro native timings (primary),
-      faster-whisper fallback with ffmpeg decoding
-- [ ] WAV cache keyed by hash(narration + voice + speed)
-- [ ] "Regenerate changed" redoes only stale clips
+- [x] `TTSProvider` interface — `KokoroTTS` (default, local CPU); pinned `torch<2.10`, the spaCy `en_core_web_sm`
+      wheel as a dependency, espeak-ng in setup docs. `QwenCloneTTS` (final renders) moved to later: it needs a
+      sample of my voice and a memory check on 16 GB
+- [x] Word timings on every clip (`voice/timestamps.py`) — faster-whisper with ffmpeg decoding, aligned to the
+      script; Kokoro's own timings fill words Whisper missed; clips Whisper barely heard are flagged to listen to
+- [x] WAV cache keyed by hash(narration + voice + speed), in S3 (RustFS locally)
+- [x] "Regenerate changed" redoes only stale clips; approving a script starts the voiceover; narration stays
+      editable after approval
 
 Done when: every scene has a playable clip with word timings, and unchanged scenes are never re-synthesised.
 

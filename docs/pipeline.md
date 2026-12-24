@@ -111,9 +111,10 @@ Checks before human review (failures go back to the writer with the reason, max 
   never passed as fact. Instructions, opinions, transitions and recaps aren't factual. (v1 only saw
   each section's own claims and flagged 49 sentences of one script; v2 flagged 22.)
 
-Review: the job stops as `needs_you` / `review` with the scenes saved. Edits save as you go (only
-while it waits); a new narration gets a new hash, so only that scene's clip and render go stale.
-Approve finishes the job (scenes `done`). Request changes needs a note; the writer revises every
+Review: the job stops as `needs_you` / `review` with the scenes saved. Edits save as you go (while it
+waits, and after approval; not while it writes); a new narration gets a new hash, so only that scene's clip
+and render go stale. Approve finishes the job (scenes `done`) and queues the voiceover (§4). Request
+changes needs a note; the writer revises every
 section from the current draft, keeping your edits, and it comes back for review. At most 2 rounds,
 then edit or approve.
 
@@ -121,34 +122,49 @@ then edit or approve.
 
 | | |
 |---|---|
-| In | approved `Scene[]`, voice settings |
-| Out | `VoiceClip` per scene (WAV in S3, duration) |
-| Runs | `tts_worker` (LLM unloaded first) |
-| Cache | hash(narration + voice + speed) |
+| In | approved scenes, the video's voice settings (provider, voice, speed, scene gap) |
+| Out | a `Clip` per scene: WAV in S3 (`clips/<cache key>.wav`), duration, word timings |
+| Runs | the `voiceover` job (`workers/jobs/voiceover.py`), queued when the script is approved; Ollama is unloaded first |
+| Cache | hash(provider + voice + speed + narration), `voice/tts.py` `clip_cache_key` |
 
-`voice/tts.py`: `TTSProvider` → `KokoroTTS` (default) and `QwenCloneTTS` (final renders).
-Kokoro runs at about 0.12× real time on CPU. Setup: `torch<2.10` (newer torch breaks
-`spacy-curated-transformers`, which `misaki[en]` imports), the spaCy `en_core_web_sm` wheel as a
-dependency (misaki otherwise tries to pip-install it at first run), and espeak-ng.
+`voice/tts.py`: `TTSProvider` → `KokoroTTS` (default, voice `af_heart`). `QwenCloneTTS` comes later; the
+settings API refuses it until then. Kokoro runs at about 0.12× real time on CPU. Setup: `torch<2.10` (newer
+torch breaks `spacy-curated-transformers`, which `misaki[en]` imports), the spaCy `en_core_web_sm` wheel as
+a dependency (misaki otherwise tries to pip-install it at first run), and espeak-ng.
+
+Per scene, the job:
+1. **Keeps** the clip when the scene's latest clip already has the scene's cache key.
+2. **Reuses** audio made earlier under that key (e.g. switching back to a speed used before): a new clip row
+   pointing at the same object, nothing spoken.
+3. Otherwise **speaks** the narration, times its words (§5), checks them, uploads the WAV and saves the clip.
+   A scene that fails is marked `failed` and the others carry on; the job then fails with "N of M clips failed".
+
+Clips are history: the newest per scene is the current one, older ones are the cache. A clip is **stale**
+when its `narration_hash` differs from the scene's ("Script changed": the narration was edited, which stays
+possible after approval) or its cache key does ("Voice changed": a new voice or speed). "Regenerate changed"
+is the same job again, so it speaks only stale, failed or missing clips. The models are freed when the job ends.
 
 ## 5. Word timings
 
 | | |
 |---|---|
-| In | `VoiceClip` + the scene's narration text |
-| Out | `WordTiming(scene_id, index, word, start, end)[]` |
-| Runs | `tts_worker`, right after synthesis |
-| Cache | same key as the clip |
+| In | the clip's WAV, the engine's own timings, the scene's narration |
+| Out | `WordTiming(index, word, start, end, source)[]` on the clip, in the script's spelling |
+| Runs | the `voiceover` job, right after each scene is spoken (`voice/transcribe.py`, `voice/timestamps.py`) |
 
-We already know the words, so this is **alignment, not open transcription**:
-1. **Primary:** the TTS's own token timings. Kokoro returns `start_ts` / `end_ts` per token and timed
-   every word in the spike. Map them onto the script words.
-2. **Fallback** (`QwenCloneTTS`, or a TTS that returns no timings): faster-whisper with word
-   timestamps. Align the recognised words to the script words with a sequence alignment (difflib), so
-   the output keeps the script's spelling ("colours", not Whisper's "colors"). Script words with no
-   match get interpolated times. Decode audio with ffmpeg to a 16 kHz array; faster-whisper's own
-   PyAV decoder breaks on current PyAV. (`npx hyperframes transcribe` is an untested alternative.)
-3. Check that timings are monotonic and lie within the clip duration. If not, mark the clip `failed`.
+**faster-whisper runs on every clip**, whichever engine spoke it (`WHISPER_MODEL`, default `small.en`, int8
+on CPU), so word timings always come from one place and a clip that doesn't say its script shows up. Audio
+is decoded with ffmpeg to 16 kHz (faster-whisper's own PyAV decoder breaks on current PyAV). Whisper gets no
+prompt with the script: that would make it "hear" words the clip doesn't say.
+
+We know the words already, so this is **alignment, not open transcription**. Each script word takes:
+1. the time Whisper heard it at (`heard`), matched with a sequence alignment (difflib) on normalised words;
+2. else the engine's own time for it (`tts`), moved onto Whisper's clock: the two drift apart by up to a few
+   hundred ms, so it is scaled between the nearest words both timed (e.g. Whisper hears "graph" for "graph's");
+3. else an even share of the gap between its neighbours (`guess`).
+
+Then the timings must run in order and lie within the clip, or the clip fails. When Whisper heard fewer than
+80% of the words the clip is `needs_you` ("listen to this clip"); the Voiceover tab dots the words it missed.
 
 In the spike, Whisper's timings sat a median 40–55 ms (worst 393 ms) from Kokoro's: under two frames.
 
