@@ -27,7 +27,8 @@ research pack; each video owns its scenes, audio clips, renders and repurposed a
 - Web: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui (zinc, radius 0.5rem), lucide-react
 - API: FastAPI (Python 3.12), SSE for job progress
 - Agents: LangChain v1 + LangGraph (StateGraph, `Send`, `interrupt`, Postgres checkpointer), LangSmith tracing
-- LLM: local Qwen4-35B-A3B via Ollama (`ChatOllama`), model chosen per node in config; cloud model optional per node
+- LLM: local `qwen3:8b` via Ollama (`ChatOllama`) by default, as it fits a 16 GB machine; model chosen per node in config.
+  Qwen4-35B-A3B (~36 GB) or a cloud model optional per node where the machine allows
 - TTS: Kokoro-82M (local, CPU) behind `TTSProvider`; `QwenCloneTTS` for final renders
 - Render: HyperFrames CLI workers; ffmpeg for cuts and 9:16 reframes
 - Data: Postgres + pgvector, Redis (job queue), MinIO/S3 (media)
@@ -69,7 +70,7 @@ Not set up yet (add when the package exists):
 - Infra: `docker compose -f infra/docker-compose.yml up -d`
 - Python types: `uv run mypy graph api`
 - Evals: `uv run python -m evals.run_evals`
-- Local model: `ollama pull qwen4`
+- Local model: `ollama pull qwen3:8b`
 
 ## How to work in this repo
 
@@ -95,7 +96,8 @@ Not set up yet (add when the package exists):
 
 ### Local models
 - Assume one local model at a time. Unload the LLM (`keep_alive=0`) before render jobs; don't run LLM, TTS and render concurrently on one machine.
-- Keep thinking mode on for agentic/coding-style nodes, off for short classification and repurposing.
+- Keep thinking mode on for agentic/coding-style nodes, off for short classification, repurposing and the
+  script writer (the media spike measured 1.7× the time with no gain); let evals overrule this.
 - Test tool calling and structured output against our schemas whenever the model or Ollama version changes.
 
 ### Jobs, media and APIs

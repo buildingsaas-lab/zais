@@ -18,6 +18,10 @@ topic ─► analyze ─► research (Send ×N) ─► fact check (≤2) ─► 
 Stages 1–3 run as LangGraph nodes on the LLM. Stages 4–7 are media work and run in workers.
 Only one local model runs at a time (see CLAUDE.md, *Local models*).
 
+Measured in the media spike ([spikes/media/FINDINGS.md](../spikes/media/FINDINGS.md)) for a
+1-minute video on a 16 GB M1 Pro: script 25–90 s (qwen3:8b), voiceover 7 s, word timings 7 s,
+render 25 s.
+
 ---
 
 ## Agent framework
@@ -69,6 +73,21 @@ Claims without a source are flagged and never stated as fact.
 
 Editing one scene's narration marks only that scene's voiceover clip and render as stale.
 
+Prompt rules (Ollama's `format=<json schema>` guarantees the JSON shape, so retries are only for these):
+- State every limit (scene count, words per scene, headline length) in the prompt text. A limit that
+  lives only in a `Field(description=...)` is ignored.
+- A scene with no factual statement (a hook or a wrap-up) may have an empty `claims` list.
+- **Spoken form**: narration is read aloud, so no symbols, formulas, brackets or bare numbers that read
+  badly ("1/wavelength^4" is spoken as "one slash wavelength four"). Write "one over the wavelength to
+  the fourth power". The model copies source text verbatim unless told not to.
+
+Checks before human review (failures go back to the writer with the reason, max 2 retries):
+- Word counts and headline length; every `source_id` exists in the research pack.
+- Narration contains none of `/ ^ ( ) [ ] = < >`.
+- **Claim coverage**: every narration sentence that states a fact is covered by a claim. A scene with
+  `claims: []` can still state an unsourced fact, so this reads the narration, not just the claims.
+  Uncovered sentences are flagged in the review UI, never passed as fact.
+
 ## 4. Voiceover
 
 | | |
@@ -79,6 +98,9 @@ Editing one scene's narration marks only that scene's voiceover clip and render 
 | Cache | hash(narration + voice + speed) |
 
 `voice/tts.py`: `TTSProvider` → `KokoroTTS` (default) and `QwenCloneTTS` (final renders).
+Kokoro runs at about 0.12× real time on CPU. Setup: `torch<2.10` (newer torch breaks
+`spacy-curated-transformers`, which `misaki[en]` imports), the spaCy `en_core_web_sm` wheel as a
+dependency (misaki otherwise tries to pip-install it at first run), and espeak-ng.
 
 ## 5. Word timings
 
@@ -90,11 +112,16 @@ Editing one scene's narration marks only that scene's voiceover clip and render 
 | Cache | same key as the clip |
 
 We already know the words, so this is **alignment, not open transcription**:
-1. If the TTS returns token timings (Kokoro does), map them onto the script words.
-2. Otherwise run faster-whisper with word timestamps. Align the recognised words to the script
-   words with a sequence alignment (difflib), so the output keeps the script's spelling. Script
-   words with no match get interpolated times.
+1. **Primary:** the TTS's own token timings. Kokoro returns `start_ts` / `end_ts` per token and timed
+   every word in the spike. Map them onto the script words.
+2. **Fallback** (`QwenCloneTTS`, or a TTS that returns no timings): faster-whisper with word
+   timestamps. Align the recognised words to the script words with a sequence alignment (difflib), so
+   the output keeps the script's spelling ("colours", not Whisper's "colors"). Script words with no
+   match get interpolated times. Decode audio with ffmpeg to a 16 kHz array; faster-whisper's own
+   PyAV decoder breaks on current PyAV. (`npx hyperframes transcribe` is an untested alternative.)
 3. Check that timings are monotonic and lie within the clip duration. If not, mark the clip `failed`.
+
+In the spike, Whisper's timings sat a median 40–55 ms (worst 393 ms) from Kokoro's: under two frames.
 
 ## 6. Plan visuals
 
@@ -126,6 +153,14 @@ We already know the words, so this is **alignment, not open transcription**:
 - Compose copies each cued library asset into the HyperFrames project's assets folder and emits
   `<audio>` / `<img>` / `<video>` clips with `data-start` and duration taken from the cue. Captions come
   from the word timings.
+- Compose rules (each one was a `check` warning in the spike):
+  - Every cued clip gets an explicit `data-duration` (the cue's, else ffprobe's). Without it the clip
+    stays live until the video ends and cues overlap.
+  - Caption groups: 3–5 words, break at sentence ends and pauses ≥ 150 ms. Clamp each group's end to
+    the next group's start, so one group is on screen at a time.
+  - Frame 0 shows the first scene (it is the thumbnail on social players), even when the voice starts later.
+  - Vendor GSAP into the project instead of loading it from a CDN, so render workers work offline.
+  - Gate every render on `npx hyperframes check --json` passing.
 - Critic: a vision model checks sampled frames. It may fix layout, or swap/drop a `MediaCue` (and say
   why), and then the video re-renders.
 
