@@ -13,6 +13,7 @@ from api.status import Status
 class JobKind(StrEnum):
     ANALYZE_TOPIC = "analyze_topic"
     WRITE_SCRIPT = "write_script"
+    VOICEOVER = "voiceover"
     RENDER = "render"
 
 

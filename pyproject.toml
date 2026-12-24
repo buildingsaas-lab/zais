@@ -5,7 +5,12 @@ description = "Zais, an AI content studio: topic to researched, fact-checked vid
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "boto3>=1.40",
+    # misaki (Kokoro's phonemizer) pip-installs this spaCy model at first run; uv has no pip.
+    "en-core-web-sm",
     "fastapi[standard]",
+    "faster-whisper>=1.2.1",
+    "kokoro>=0.9.4",
     "langchain>=1.7.1",
     "langchain-ollama>=1.2.0",
     "langgraph>=1.3.6",
@@ -15,6 +20,8 @@ dependencies = [
     "pydantic-settings",
     "redis>=8.2.1",
     "sqlalchemy[asyncio]>=2.1.10",
+    # torch 2.10+ drops torch.jit.script, which spacy-curated-transformers (via misaki) calls.
+    "torch<2.10",
     "trafilatura>=2.4.0",
 ]
 
@@ -29,6 +36,9 @@ dev = [
 [tool.uv]
 package = false
 
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -38,15 +48,16 @@ extend-exclude = ["web"]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests", "graph/tests", "research/tests", "workers/tests"]
+testpaths = ["api/tests", "graph/tests", "research/tests", "voice/tests", "workers/tests"]
 # trafilatura imports urllib3's optional SOCKS support, which we don't use.
 filterwarnings = ["ignore:SOCKS support in urllib3:urllib3.exceptions.DependencyWarning"]
-# LLM tests are opt-in: `uv run pytest -m llm`.
-addopts = ["-m", "not llm"]
+# LLM and TTS tests are opt-in: `uv run pytest -m llm`, `uv run pytest -m tts`.
+addopts = ["-m", "not llm and not tts"]
 markers = [
     "db: needs the compose Postgres (`make infra`); skipped when it isn't running",
     "redis: needs the compose Redis (`make infra`); skipped when it isn't running",
     "llm: calls the local Ollama model; opt-in with `-m llm`, skipped when Ollama isn't running",
+    "tts: runs Kokoro and faster-whisper on the CPU; opt-in with `-m tts`",
 ]
 
 [tool.alembic]
@@ -72,3 +83,8 @@ options = "format REVISION_SCRIPT_FILENAME"
 strict = true
 files = ["api", "graph", "research", "voice", "workers"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# Untyped libraries (no stubs or py.typed): their calls are wrapped in small typed functions.
+module = ["boto3.*", "botocore.*", "faster_whisper.*", "kokoro.*"]
+ignore_missing_imports = true

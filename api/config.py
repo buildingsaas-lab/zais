@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     searxng_url: str = "http://localhost:8888"
     github_token: str = ""
 
+    # Media store: S3, served by RustFS locally (`make infra`). Defaults match infra/.env.example.
+    s3_url: str = "http://localhost:9000"
+    s3_access_key: str = "zais"
+    s3_secret_key: str = "zais-local-secret"
+    s3_bucket: str = "zais-media"
+
+    # Voiceover (M7): faster-whisper times every clip's words (see docs/pipeline.md §5).
+    whisper_model: str = "small.en"
+
     # LangSmith tracing: on when a key is set.
     langsmith_api_key: str = ""
     langsmith_project: str = "zais"
