@@ -23,8 +23,8 @@ make migrate  # create the tables
 ollama pull qwen3:8b               # the local model (Ollama must be running: https://ollama.com)
 ollama pull qwen3-embedding:0.6b   # embeds research sources
 
-make api    # http://localhost:8000  (GET /health, /topics, /jobs, docs at /docs)
-make worker # runs queued jobs: topic analysis + research (LangGraph + local model), renders (dummy until M8)
+make api    # http://localhost:8000  (GET /health, /topics, /videos, /jobs, docs at /docs)
+make worker # runs queued jobs: topic analysis + research, scripts (LangGraph + local model), renders (dummy until M8)
 make web    # http://localhost:3000  (shows whether the API is up)
 ```
 
@@ -34,7 +34,7 @@ Run all three, each in its own terminal. Without `make worker`, new topics stay 
 
 ```sh
 make test       # pytest (DB tests need `make infra`) + web tests
-uv run pytest -m llm  # opt-in: the topic graph against the local model (canned sources, no web)
+uv run pytest -m llm  # opt-in: the topic and script graphs against the local model (canned sources, no web)
 make lint       # ruff, mypy, ESLint, TypeScript
 make api-types  # regenerate the web client types after an API change
 ```

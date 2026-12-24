@@ -78,11 +78,16 @@ videos from it, unless the topic already has videos. Approving the plan comes wi
 
 | | |
 |---|---|
-| In | `ResearchPack`, `FactCheckReport`, `voice/style_guide.md`, the video's brief |
-| Out | `Script` → `Scene[]` (narration, `claims[].source_id`) |
-| Review | `interrupt()` pauses the graph; the UI edits narration; Approve → `Command(resume=...)` |
+| In | the video's plan (outcomes, outline), the topic's supported facts, `voice/style_guide.md` |
+| Out | `ScriptScene[]` (section, title, narration, on-screen text, visual, `claims[].source_id`, flagged sentences) |
+| Review | `interrupt()` pauses the graph; the UI edits scenes; Approve or Request changes → `Command(resume=...)` |
+| Code | `graph/script_graph.py`: `write_script` → `check_coverage` → `review_script`; job `workers/jobs/write_script.py` |
 
-Editing one scene's narration marks only that scene's voiceover clip and render as stale.
+One `write_script` job per video (the script page's Write script button). The writer
+(`write_section.v2`) writes one outline section per call, about `target_minutes × 150 / sections`
+words each, seeing the facts, the scenes already written (so it doesn't explain them again) and how
+the last section ended. Thinking is off: the media spike measured 1.7× the time with no gain, and
+a live revision test gave the same result with it on.
 
 Prompt rules (Ollama's `format=<json schema>` guarantees the JSON shape, so retries are only for these):
 - State every limit (scene count, words per scene, headline length) in the prompt text. A limit that
@@ -90,14 +95,27 @@ Prompt rules (Ollama's `format=<json schema>` guarantees the JSON shape, so retr
 - A scene with no factual statement (a hook or a wrap-up) may have an empty `claims` list.
 - **Spoken form**: narration is read aloud, so no symbols, formulas, brackets or bare numbers that read
   badly ("1/wavelength^4" is spoken as "one slash wavelength four"). Write "one over the wavelength to
-  the fourth power". The model copies source text verbatim unless told not to.
+  the fourth power". The model copies source text verbatim unless told not to. `interrupt()` is
+  cleaned to "interrupt" without a retry; other symbols go back to the writer, quoted.
+- **Repeats**: qwen3:8b loops on a catchphrase and keeps doing it when told not to, so a sentence
+  (over 3 words) said twice in a section is dropped, not retried; the length checks see what's left.
+- **No invented stories**: qwen3:8b opened with "I built a chatbot… it sent a payment to the wrong
+  account" until both the prompt and the style guide forbade stories the facts don't contain.
 
 Checks before human review (failures go back to the writer with the reason, max 2 retries):
-- Word counts and headline length; every `source_id` exists in the research pack.
+- Words per scene (30–160) and per section; headline ≤ 6 words; every `[F#]` exists.
 - Narration contains none of `/ ^ ( ) [ ] = < >`.
-- **Claim coverage**: every narration sentence that states a fact is covered by a claim. A scene with
-  `claims: []` can still state an unsourced fact, so this reads the narration, not just the claims.
-  Uncovered sentences are flagged in the review UI, never passed as fact.
+- **Claim coverage** (`check_coverage.v2`, one call per section): each sentence is read against all
+  the topic's supported facts. A sentence a fact backs gets that fact as a claim if the writer didn't
+  cite it; a sentence stating something specific that no fact backs is flagged in the review UI,
+  never passed as fact. Instructions, opinions, transitions and recaps aren't factual. (v1 only saw
+  each section's own claims and flagged 49 sentences of one script; v2 flagged 22.)
+
+Review: the job stops as `needs_you` / `review` with the scenes saved. Edits save as you go (only
+while it waits); a new narration gets a new hash, so only that scene's clip and render go stale.
+Approve finishes the job (scenes `done`). Request changes needs a note; the writer revises every
+section from the current draft, keeping your edits, and it comes back for review. At most 2 rounds,
+then edit or approve.
 
 ## 4. Voiceover
 

@@ -28,6 +28,10 @@ STATE_TYPES = [
         schemas.FactCheck,
         schemas.PlannedVideo,
         schemas.EpisodePlan,
+        schemas.VideoInput,
+        schemas.ScriptFact,
+        schemas.SceneClaim,
+        schemas.ScriptScene,
     )
 ]
 

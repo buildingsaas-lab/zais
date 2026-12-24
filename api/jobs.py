@@ -22,9 +22,16 @@ async def start_job(
     budget_usd: float,
     topic_id: uuid.UUID | None = None,
     params: dict[str, Any] | None = None,
+    video_id: uuid.UUID | None = None,
 ) -> Job:
     """Save the job, then queue it; the worker picks it up from there."""
-    job = Job(kind=kind, topic_id=topic_id, budget_usd=budget_usd, params=params or {})
+    job = Job(
+        kind=kind,
+        topic_id=topic_id,
+        video_id=video_id,
+        budget_usd=budget_usd,
+        params=params or {},
+    )
     session.add(job)
     await session.commit()
     await events.publish(redis, job.id, JobStateEvent(status=job.status, message="Queued"))
@@ -46,6 +53,51 @@ async def latest_job(session: AsyncSession, topic_id: uuid.UUID, kind: JobKind) 
         .order_by(Job.created_at.desc())
         .limit(1)
     )
+
+
+async def latest_video_job(session: AsyncSession, video_id: uuid.UUID, kind: JobKind) -> Job | None:
+    return await session.scalar(
+        select(Job)
+        .where(Job.video_id == video_id, Job.kind == kind)
+        .order_by(Job.created_at.desc())
+        .limit(1)
+    )
+
+
+def is_waiting_for_review(job: Job | None) -> bool:
+    return job is not None and (job.status, job.stop_reason) == (
+        Status.NEEDS_YOU,
+        StopReason.REVIEW,
+    )
+
+
+def script_status(job: Job | None) -> Status:
+    """The script stage follows its latest job: writing, waiting for review, approved."""
+    if job is None:
+        return Status.NOT_STARTED
+    if job.status == Status.NOT_STARTED:
+        return Status.RUNNING  # queued again after a review answer: still working
+    return job.status
+
+
+async def answer_review(
+    session: AsyncSession, redis: Redis, job: Job, action: str, note: str, max_revisions: int
+) -> None:
+    """Queue a job waiting for review again, with the reviewer's answer for the graph."""
+    if not is_waiting_for_review(job):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Nothing is waiting for review")
+    if action == "revise" and job.params.get("revisions", 0) >= max_revisions:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail=f"Changes were already requested {max_revisions} times: edit or approve",
+        )
+    job.params = {**job.params, "review": {"action": action, "note": note}}
+    job.status = Status.NOT_STARTED
+    job.stop_reason = None
+    await session.commit()
+    message = "Approved, finishing" if action == "approve" else "Changes requested, queued"
+    await events.publish(redis, job.id, JobStateEvent(status=job.status, message=message))
+    await queue.enqueue(redis, job.id)
 
 
 async def job_detail(redis: Redis, job: Job) -> JobDetail:

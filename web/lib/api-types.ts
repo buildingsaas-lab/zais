@@ -180,6 +180,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{video_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Video */
+        get: operations["get_video_videos__video_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/scenes/{scene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Scene
+         * @description Save an edit while the script waits for review. A new narration gets a new hash, so only
+         *     this scene's voiceover clip and render go stale.
+         */
+        patch: operations["edit_scene_videos__video_id__scenes__scene_id__patch"];
+        trace?: never;
+    };
+    "/videos/{video_id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Script */
+        get: operations["get_script_videos__video_id__script_get"];
+        put?: never;
+        /**
+         * Write Script
+         * @description Start writing the script; it pauses for your review when written.
+         */
+        post: operations["write_script_videos__video_id__script_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/script/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Script
+         * @description Approve the script, or ask for changes (with a note). The script job carries on.
+         */
+        post: operations["review_script_videos__video_id__script_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workers": {
         parameters: {
             query?: never;
@@ -204,6 +283,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ClaimOut */
+        ClaimOut: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Source Url */
+            source_url: string;
+            /** Text */
+            text: string;
+        };
         /**
          * DecisionEvent
          * @description Single video or series, and why.
@@ -311,7 +404,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "analyze_topic" | "render";
+        JobKind: "analyze_topic" | "write_script" | "render";
         /**
          * JobResume
          * @description Continue a job that paused over budget, with a higher budget.
@@ -339,6 +432,42 @@ export interface components {
              * @enum {string}
              */
             type: "job";
+        };
+        /** JobSummary */
+        JobSummary: {
+            /** Budget Usd */
+            budget_usd: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Tokens */
+            input_tokens: number;
+            kind: components["schemas"]["JobKind"];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Progress */
+            progress: number;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["Status"];
+            stop_reason: components["schemas"]["StopReason"] | null;
+            /** Topic Id */
+            topic_id: string | null;
+            /** Video Id */
+            video_id: string | null;
         };
         /**
          * LogEvent
@@ -510,6 +639,74 @@ export interface components {
              */
             type: "worker";
         };
+        /** ReviewAnswer */
+        ReviewAnswer: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "revise";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** SceneEdit */
+        SceneEdit: {
+            /** Narration */
+            narration?: string | null;
+            /** On Screen Text */
+            on_screen_text?: string | null;
+            visual?: components["schemas"]["SceneVisual"] | null;
+        };
+        /** SceneOut */
+        SceneOut: {
+            /** Claims */
+            claims: components["schemas"]["ClaimOut"][];
+            /** Flagged Sentences */
+            flagged_sentences: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Narration */
+            narration: string;
+            /** On Screen Text */
+            on_screen_text: string;
+            /** Position */
+            position: number;
+            /** Section */
+            section: string;
+            /** Title */
+            title: string;
+            visual: components["schemas"]["SceneVisual"];
+        };
+        /**
+         * SceneVisual
+         * @description What a scene shows while its narration plays.
+         * @enum {string}
+         */
+        SceneVisual: "title_card" | "code" | "diagram" | "chart" | "screen";
+        /** ScriptView */
+        ScriptView: {
+            /** Can Edit */
+            can_edit: boolean;
+            job: components["schemas"]["JobSummary"] | null;
+            /** Review Note */
+            review_note: string | null;
+            /** Revisions Left */
+            revisions_left: number;
+            /** Scenes */
+            scenes: components["schemas"]["SceneOut"][];
+            status: components["schemas"]["Status"];
+            /**
+             * Video Id
+             * Format: uuid
+             */
+            video_id: string;
+        };
         /**
          * SourceKind
          * @enum {string}
@@ -547,7 +744,7 @@ export interface components {
          * @description Why a job stopped running. A job paused at `over_budget` can be resumed.
          * @enum {string}
          */
-        StopReason: "done" | "cancelled" | "over_budget" | "error";
+        StopReason: "done" | "cancelled" | "over_budget" | "review" | "error";
         /** TopicCreate */
         TopicCreate: {
             /**
@@ -715,6 +912,28 @@ export interface components {
          * @enum {string}
          */
         Verdict: "supported" | "disputed" | "unsourced";
+        /** VideoDetail */
+        VideoDetail: {
+            /** Episode */
+            episode: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            plan: components["schemas"]["VideoPlan"] | null;
+            stages: components["schemas"]["VideoStages"];
+            /** Title */
+            title: string;
+            topic_format: components["schemas"]["TopicFormat"] | null;
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+            /** Topic Title */
+            topic_title: string;
+        };
         /**
          * VideoPlan
          * @description What the episode plan says a video covers.
@@ -724,6 +943,19 @@ export interface components {
             outcomes: string[];
             /** Outline */
             outline: string[];
+        };
+        /**
+         * VideoStages
+         * @description Where each stage of the video is. Only the script runs for real so far (M6).
+         */
+        VideoStages: {
+            /** @default not_started */
+            render: components["schemas"]["Status"];
+            /** @default not_started */
+            repurpose: components["schemas"]["Status"];
+            script: components["schemas"]["Status"];
+            /** @default not_started */
+            voice: components["schemas"]["Status"];
         };
         /** VideoSummary */
         VideoSummary: {
@@ -735,6 +967,8 @@ export interface components {
              */
             id: string;
             plan: components["schemas"]["VideoPlan"] | null;
+            /** @default not_started */
+            script_status: components["schemas"]["Status"];
             status: components["schemas"]["Status"];
             /** Title */
             title: string;
@@ -1095,6 +1329,205 @@ export interface operations {
                 };
             };
             /** @description Topic not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_video_videos__video_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoDetail"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_scene_videos__video_id__scenes__scene_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_script_videos__video_id__script_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_script_videos__video_id__script_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_script_videos__video_id__script_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSummary"];
+                };
+            };
+            /** @description Video not found */
             404: {
                 headers: {
                     [name: string]: unknown;

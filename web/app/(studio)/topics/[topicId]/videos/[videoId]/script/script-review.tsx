@@ -1,0 +1,139 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import {
+  type EditorScene,
+  ScriptEditor,
+} from "@/app/(studio)/topics/[topicId]/videos/[videoId]/script/script-editor";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import type { JobDetail, SceneOut, ScriptView } from "@/lib/api";
+import { jobState, useJobEvents } from "@/lib/job-events";
+import { saveScene, useScriptCommands } from "@/lib/script-commands";
+
+export function editorScene(scene: SceneOut): EditorScene {
+  return {
+    id: scene.id,
+    position: scene.position,
+    title: scene.title,
+    narration: scene.narration,
+    visual: scene.visual,
+    claims: scene.claims.map((claim) => ({
+      text: claim.text,
+      source: { title: claim.source_title, url: claim.source_url },
+    })),
+    flaggedSentences: scene.flagged_sentences,
+  };
+}
+
+/**
+ * A video's real script, in whatever state it is: not written yet, being written (live),
+ * waiting for review (edits save as you go), or approved (read-only).
+ */
+export function ScriptReview({ script, job }: { script: ScriptView; job: JobDetail | null }) {
+  const videoId = script.video_id;
+  if (script.status === "running" && job) return <Writing job={job} />;
+  if (script.status === "not_started" || script.status === "failed") {
+    return <NoScript videoId={videoId} error={script.status === "failed" ? script.job?.error : null} />;
+  }
+  if (script.scenes.length === 0) return null;
+
+  const isReview = script.can_edit;
+  const flagged = script.scenes.reduce((total, scene) => total + scene.flagged_sentences.length, 0);
+  return (
+    <>
+      {isReview && (
+        <p role="status" className="text-[13px] text-muted-foreground">
+          Waiting for your review · edits save as you go
+          {flagged > 0 && ` · ${flagged} sentence${flagged === 1 ? "" : "s"} without a source`}
+          {script.review_note && ` · ${script.review_note}`}
+        </p>
+      )}
+      <ScriptEditor
+        key={script.job?.id}
+        scenes={script.scenes.map(editorScene)}
+        readOnly={!isReview}
+        onSave={isReview ? (sceneId, edit) => saveScene(videoId, sceneId, edit) : undefined}
+      />
+    </>
+  );
+}
+
+function NoScript({ videoId, error }: { videoId: string; error?: string | null }) {
+  const router = useRouter();
+  const commands = useScriptCommands(videoId);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  async function write() {
+    const problem = await commands.write();
+    setFailure(problem);
+    if (!problem) router.refresh();
+  }
+
+  return (
+    <Card className="max-w-xl">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">
+          <h2>{error ? "Writing the script failed" : "No script yet"}</h2>
+        </CardTitle>
+        <CardDescription>
+          {error ??
+            "Zais writes the script from the topic's research pack, one outline section at a time, then waits for your review."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="gap-2">
+        <Button className="self-start" disabled={commands.isPending} onClick={write}>
+          {error ? "Try again" : "Write script"}
+        </Button>
+        {failure && (
+          <p role="alert" className="text-sm text-destructive">
+            {failure}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Live progress while the script is written; the page reloads when it's ready for review. */
+function Writing({ job }: { job: JobDetail }) {
+  const router = useRouter();
+  const records = useJobEvents(job);
+  const state = jobState(records);
+  const progress = records.reduce(
+    (value, record) => (record.event.type === "progress" ? record.event.value : value),
+    job.progress
+  );
+  const logs = records.flatMap((record) => (record.event.type === "log" ? [record.event.title] : []));
+
+  useEffect(() => {
+    if (state.status !== "running" && state.status !== "not_started") router.refresh();
+  }, [state.status, router]);
+
+  return (
+    <Card className="max-w-2xl">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">
+          <h2>Writing the script</h2>
+        </CardTitle>
+        <CardDescription>
+          One outline section at a time, then a check that every fact has a source. You can leave
+          this page; it waits for your review when it&apos;s done.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="gap-3">
+        <Progress value={Math.round(progress * 100)} aria-label="Script progress" />
+        <ol role="log" aria-live="polite" className="flex flex-col gap-1 text-[13px]">
+          {logs.slice(-6).map((title, index) => (
+            <li key={`${index}-${title}`} className="text-muted-foreground">
+              {title}
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}

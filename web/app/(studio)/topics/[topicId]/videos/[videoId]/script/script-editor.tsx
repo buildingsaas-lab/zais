@@ -1,11 +1,11 @@
 "use client";
 
 import { cn } from "cn";
+import { ExternalLink, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 
 import { StatusBadge } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,37 +17,81 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { SceneEdit } from "@/lib/api";
 import { countWords, formatClock, formatMinutes, readingSeconds, sceneNumber } from "@/lib/format";
-import { type MockScene, type MockSource, VISUALS, type Visual } from "@/lib/mock";
+import { VISUALS, type Visual } from "@/lib/mock";
 
-type SceneEdit = Pick<MockScene, "narration" | "visual" | "highlightWord">;
+/** A claim the narration states, and the source behind it. */
+export type EditorClaim = {
+  text: string;
+  source?: { title: string; url?: string };
+  /** A low-confidence claim (sample data). */
+  flagged?: boolean;
+};
+
+/** A scene as the editor shows it, from the API or from the sample data. */
+export type EditorScene = {
+  id: string;
+  position: number;
+  title: string;
+  narration: string;
+  visual: Visual;
+  /** Planned length in seconds; read from the narration when missing. */
+  seconds?: number;
+  /** Word the visual highlights when it is spoken (sample data; the render stage sets it). */
+  highlightWord?: string;
+  claims: EditorClaim[];
+  /** Sentences that state a fact no claim covers: never passed as fact. */
+  flaggedSentences: string[];
+};
+
+/** Saves an edit; resolves to an error message, or null when saved. */
+export type SaveScene = (sceneId: string, edit: SceneEdit) => Promise<string | null>;
+
+type SaveState = { status: "saving" | "saved" } | { status: "failed"; message: string };
 
 function visualLabel(visual: Visual, form: "label" | "short"): string {
   return VISUALS.find((option) => option.key === visual)?.[form] ?? visual;
 }
 
+function sceneSeconds(scene: EditorScene): number {
+  return scene.seconds ?? readingSeconds(countWords(scene.narration));
+}
+
 /**
- * Scene list, narration editor and the scene's sources. Mock for M2: edits stay in this page.
- * M6 saves them, and an edited scene marks only its own voiceover clip and render as stale.
+ * Scene list, narration editor and the scene's sources. With `onSave`, each edit is saved as it
+ * is made (narration when you leave the box); without it, edits stay in the page.
  */
 export function ScriptEditor({
   scenes,
-  sources,
   readOnly,
+  onSave,
 }: {
-  scenes: MockScene[];
-  sources: MockSource[];
+  scenes: EditorScene[];
   readOnly: boolean;
+  onSave?: SaveScene;
 }) {
   const [selectedId, setSelectedId] = useState(scenes[0].id);
-  const [edits, setEdits] = useState<Record<string, SceneEdit>>({});
+  const [edits, setEdits] = useState<Record<string, EditorScene>>({});
+  const [saves, setSaves] = useState<Record<string, SaveState>>({});
 
-  const scene = scenes.find((candidate) => candidate.id === selectedId) ?? scenes[0];
-  const current: SceneEdit = edits[scene.id] ?? scene;
-  const totalSeconds = scenes.reduce((total, item) => total + item.duration, 0);
+  const original = scenes.find((candidate) => candidate.id === selectedId) ?? scenes[0];
+  const scene = edits[original.id] ?? original;
+  const totalSeconds = scenes.reduce((total, item) => total + sceneSeconds(edits[item.id] ?? item), 0);
 
-  function update(change: Partial<SceneEdit>) {
-    setEdits((all) => ({ ...all, [scene.id]: { ...current, ...change } }));
+  function update(change: Partial<EditorScene>) {
+    setEdits((all) => ({ ...all, [scene.id]: { ...scene, ...change } }));
+  }
+
+  async function save(edit: SceneEdit) {
+    if (!onSave) return;
+    const id = scene.id;
+    setSaves((all) => ({ ...all, [id]: { status: "saving" } }));
+    const error = await onSave(id, edit);
+    setSaves((all) => ({
+      ...all,
+      [id]: error ? { status: "failed", message: error } : { status: "saved" },
+    }));
   }
 
   return (
@@ -62,7 +106,7 @@ export function ScriptEditor({
         <ul className="flex flex-col gap-1">
           {scenes.map((item) => {
             const isSelected = item.id === scene.id;
-            const edit = edits[item.id];
+            const current = edits[item.id] ?? item;
             return (
               <li key={item.id}>
                 <button
@@ -80,8 +124,9 @@ export function ScriptEditor({
                   <span className="flex flex-col gap-0.5">
                     <span className="font-medium">{item.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      {visualLabel(edit?.visual ?? item.visual, "short")} · {formatClock(item.duration)}
-                      {edit && edit.narration !== item.narration && " · Edited"}
+                      {visualLabel(current.visual, "short")} · {formatClock(sceneSeconds(current))}
+                      {current.narration !== item.narration && " · Edited"}
+                      {item.flaggedSentences.length > 0 && " · Flagged"}
                     </span>
                   </span>
                 </button>
@@ -94,29 +139,36 @@ export function ScriptEditor({
       <SceneEditor
         key={scene.id}
         scene={scene}
-        current={current}
+        saved={original.narration}
+        saveState={saves[scene.id]}
         readOnly={readOnly}
         onChange={update}
+        onSave={onSave ? save : undefined}
       />
 
-      <SourcesPanel scene={scene} sources={sources} />
+      <SourcesPanel scene={scene} />
     </div>
   );
 }
 
 function SceneEditor({
   scene,
-  current,
+  saved,
+  saveState,
   readOnly,
   onChange,
+  onSave,
 }: {
-  scene: MockScene;
-  current: SceneEdit;
+  scene: EditorScene;
+  /** The narration as last loaded, to tell whether leaving the box needs a save. */
+  saved: string;
+  saveState?: SaveState;
   readOnly: boolean;
-  onChange: (change: Partial<SceneEdit>) => void;
+  onChange: (change: Partial<EditorScene>) => void;
+  onSave?: (edit: SceneEdit) => void;
 }) {
   const ids = { narration: useId(), visual: useId(), highlight: useId(), stats: useId() };
-  const words = countWords(current.narration);
+  const words = countWords(scene.narration);
   const seconds = readingSeconds(words);
 
   return (
@@ -128,7 +180,7 @@ function SceneEditor({
           </h2>
         </CardTitle>
         <Badge variant="outline" className="text-zinc-700">
-          {visualLabel(current.visual, "short")} · {formatClock(scene.duration)}
+          {visualLabel(scene.visual, "short")} · {formatClock(sceneSeconds(scene))}
         </Badge>
       </CardHeader>
       <CardContent className="gap-5">
@@ -137,27 +189,36 @@ function SceneEditor({
           <Textarea
             id={ids.narration}
             rows={7}
-            value={current.narration}
+            value={scene.narration}
             readOnly={readOnly}
             onChange={(event) => onChange({ narration: event.target.value })}
+            onBlur={() => {
+              const narration = scene.narration.trim();
+              if (narration && narration !== saved) onSave?.({ narration });
+            }}
             aria-describedby={ids.stats}
             className="resize-y leading-relaxed"
           />
           <p id={ids.stats} className="text-xs text-muted-foreground">
             {words} words · reads in about {seconds < 60 ? `${seconds}s` : formatClock(seconds)} at
             1.0× with Kokoro af_heart
+            {saveState && <SaveNote state={saveState} />}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={ids.visual}>Visual</Label>
             <Select
-              value={current.visual}
-              onValueChange={(visual) => onChange({ visual: visual as Visual })}
+              value={scene.visual}
+              onValueChange={(value) => {
+                const visual = value as Visual;
+                onChange({ visual });
+                onSave?.({ visual });
+              }}
               disabled={readOnly}
             >
               <SelectTrigger id={ids.visual} className="w-full">
-                <SelectValue>{visualLabel(current.visual, "label")}</SelectValue>
+                <SelectValue>{visualLabel(scene.visual, "label")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {VISUALS.map((option) => (
@@ -168,33 +229,38 @@ function SceneEditor({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={ids.highlight}>Highlight on word</Label>
-            <Input
-              id={ids.highlight}
-              value={current.highlightWord}
-              readOnly={readOnly}
-              onChange={(event) => onChange({ highlightWord: event.target.value })}
-              className="font-mono"
-            />
-          </div>
+          {scene.highlightWord !== undefined && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={ids.highlight}>Highlight on word</Label>
+              <Input
+                id={ids.highlight}
+                value={scene.highlightWord}
+                readOnly={readOnly}
+                onChange={(event) => onChange({ highlightWord: event.target.value })}
+                className="font-mono"
+              />
+            </div>
+          )}
         </div>
-        {!readOnly && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline">Rewrite hook</Button>
-            <Button variant="outline">Shorter</Button>
-            <Button variant="outline">More like me</Button>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
 }
 
-function SourcesPanel({ scene, sources }: { scene: MockScene; sources: MockSource[] }) {
-  const sourceTitle = (id: string) => sources.find((source) => source.id === id)?.title ?? id;
-  const hasFlagged = scene.claims.some((claim) => claim.flagged);
+function SaveNote({ state }: { state: SaveState }) {
+  if (state.status === "failed") {
+    return (
+      <span role="alert" className="text-destructive">
+        {" "}
+        · Not saved: {state.message}
+      </span>
+    );
+  }
+  return <span role="status"> · {state.status === "saving" ? "Saving…" : "Saved"}</span>;
+}
 
+function SourcesPanel({ scene }: { scene: EditorScene }) {
+  const isEmpty = scene.claims.length === 0 && scene.flaggedSentences.length === 0;
   return (
     <Card className="flex-[1_1_17rem]">
       <CardHeader>
@@ -204,9 +270,23 @@ function SourcesPanel({ scene, sources }: { scene: MockScene; sources: MockSourc
         <CardDescription>Every claim links to one</CardDescription>
       </CardHeader>
       <CardContent className="gap-3.5">
-        {scene.claims.length === 0 ? (
+        {isEmpty && (
           <p className="text-[13px] text-muted-foreground">No factual claims in this scene.</p>
-        ) : (
+        )}
+        {scene.flaggedSentences.length > 0 && (
+          <ul className="flex flex-col gap-3.5">
+            {scene.flaggedSentences.map((sentence) => (
+              <li key={sentence} className="rounded-md border border-amber-300 bg-amber-50 p-3">
+                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-900">
+                  <TriangleAlert aria-hidden className="size-3.5" />
+                  No source: reword it, or cut it
+                </p>
+                <p className="leading-normal">{sentence}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {scene.claims.length > 0 && (
           <ul className="flex flex-col gap-3.5">
             {scene.claims.map((claim) => (
               <li
@@ -218,17 +298,34 @@ function SourcesPanel({ scene, sources }: { scene: MockScene; sources: MockSourc
               >
                 <div className="mb-1.5 flex justify-between gap-2">
                   <StatusBadge status={claim.flagged ? "needs_you" : "done"}>
-                    {claim.flagged ? "Low · flagged" : "High"}
+                    {claim.flagged ? "Low · flagged" : "Sourced"}
                   </StatusBadge>
-                  <span className="text-xs text-muted-foreground">{sourceTitle(claim.sourceId)}</span>
+                  {claim.source && <SourceLink source={claim.source} />}
                 </div>
                 <p className="leading-normal">{claim.text}</p>
               </li>
             ))}
           </ul>
         )}
-        {hasFlagged && <Button variant="outline">Send flagged fact back to research</Button>}
       </CardContent>
     </Card>
+  );
+}
+
+function SourceLink({ source }: { source: { title: string; url?: string } }) {
+  if (!source.url) {
+    return <span className="text-xs text-muted-foreground">{source.title}</span>;
+  }
+  return (
+    <a
+      href={source.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:underline"
+    >
+      <span className="truncate">{source.title}</span>
+      <ExternalLink aria-hidden className="size-3 shrink-0" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
   );
 }

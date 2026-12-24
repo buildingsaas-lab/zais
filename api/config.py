@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     model_research: str = "ollama:qwen3:8b"
     model_fact_check: str = "ollama:qwen3:8b"
     model_plan: str = "ollama:qwen3:8b"
+    model_script: str = "ollama:qwen3:8b"
     # Embeds research sources (and, from M7.5, library assets). Its size fixes the vector columns.
     model_embed: str = "ollama:qwen3-embedding:0.6b"
     ollama_url: str = "http://localhost:11434"

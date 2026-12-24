@@ -3,9 +3,12 @@
 Changing a model here changes what the LLM is asked for: ask first (see CLAUDE.md).
 """
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from graph.script_text import drop_repeats
 
 # ── Inputs ───────────────────────────────────────────────────────────────────
 
@@ -153,3 +156,109 @@ class PlannedVideo(BaseModel):
 
 class EpisodePlan(BaseModel):
     videos: list[PlannedVideo] = Field(min_length=1, max_length=6)
+
+
+# ── Script ───────────────────────────────────────────────────────────────────
+# Written one outline section at a time. Limits are checked in code and stated in the prompt:
+# a limit that lives only in a Field description is ignored by the model (media spike).
+
+SceneVisual = Literal["title_card", "code", "diagram", "chart", "screen"]
+
+
+class VideoInput(BaseModel):
+    """What the script graph is given about the video to write."""
+
+    topic_id: str
+    video_id: str
+    topic_title: str
+    title: str
+    audience: str
+    target_minutes: int
+    outcomes: list[str]
+    outline: list[str]
+
+
+class ScriptFact(BaseModel):
+    """A fact the fact check supported, the only kind a script may state."""
+
+    claim: str
+    source_id: str
+
+
+class DraftClaim(BaseModel):
+    """A fact a scene states, as the LLM gives it: `fact` is the [F#] label."""
+
+    text: str = Field(max_length=300)
+    fact: int = Field(ge=1)
+
+
+EMPTY_CALL = re.compile(r"\b(\w+)\(\)")
+
+
+class DraftScene(BaseModel):
+    title: str = Field(max_length=60)
+    narration: str
+    on_screen_text: str = Field(max_length=60, description="A headline of at most 6 words")
+    visual: SceneVisual
+    claims: list[DraftClaim] = Field(max_length=6)
+
+    @field_validator("narration")
+    @classmethod
+    def drop_empty_calls(cls, narration: str) -> str:
+        """`interrupt()` is read aloud as "interrupt": drop the brackets a voice can't say.
+        Other symbols go back to the writer (see write_script's checks)."""
+        return EMPTY_CALL.sub(r"\1", narration).strip()
+
+
+class ScriptSection(BaseModel):
+    """The LLM's scenes for one outline section."""
+
+    scenes: list[DraftScene] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode="after")
+    def drop_repeated_sentences(self) -> "ScriptSection":
+        """A sentence said twice is said once (the length checks then see what's left)."""
+        narrations = drop_repeats([scene.narration for scene in self.scenes])
+        for scene, narration in zip(self.scenes, narrations, strict=True):
+            scene.narration = narration
+        return self
+
+
+class SceneClaim(BaseModel):
+    text: str
+    source_id: str
+
+
+class ScriptScene(BaseModel):
+    """One scene of the script, as saved and reviewed."""
+
+    section: str
+    title: str
+    narration: str
+    on_screen_text: str
+    visual: SceneVisual
+    claims: list[SceneClaim]
+    # Sentences that state a fact no claim covers: shown in review, never passed as fact.
+    flagged_sentences: list[str] = Field(default_factory=list)
+
+
+class SentenceCheck(BaseModel):
+    """The LLM's reading of one narration sentence: `sentence` is the [N#] label, `claim` the
+    [F#] fact that backs it (0 if none)."""
+
+    sentence: int = Field(ge=1)
+    factual: bool
+    claim: int = Field(ge=0)
+
+
+class SentenceChecks(BaseModel):
+    sentences: list[SentenceCheck]
+
+
+class ReviewDecision(BaseModel):
+    """The reviewer's answer when the script pauses: approve it, or ask for changes."""
+
+    action: Literal["approve", "revise"]
+    note: str = Field(default="", max_length=2000)
+    # The script as the reviewer left it, edits included.
+    scenes: list[ScriptScene]

@@ -35,6 +35,10 @@ class OverBudget(Exception):
     """The job spent more than its budget; it pauses until someone raises the budget."""
 
 
+class NeedsReview(Exception):
+    """The job's work waits for a person's review; their answer queues it again."""
+
+
 class JobContext:
     def __init__(
         self,

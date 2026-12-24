@@ -2,20 +2,29 @@
 
 from typing import Literal
 
+from pydantic import BaseModel
+
 from graph.schemas import (
     Breadth,
     ClaimVerdict,
     ClaimVerdicts,
+    DraftClaim,
+    DraftScene,
     EpisodePlan,
     ExtractedFact,
     ExtractedFacts,
     PlannedVideo,
     ResearchPlan,
     ResearchQuestion,
+    ScriptFact,
+    ScriptSection,
+    SentenceCheck,
+    SentenceChecks,
     SourceKind,
     TopicAssessment,
     TopicInput,
     Verdict,
+    VideoInput,
 )
 
 TOPIC = TopicInput(
@@ -82,3 +91,63 @@ def episode_plan(videos: int) -> EpisodePlan:
             for n in range(1, videos + 1)
         ]
     )
+
+
+# ── Script ───────────────────────────────────────────────────────────────────
+
+VIDEO = VideoInput(
+    topic_id="t-1",
+    video_id="v-1",
+    topic_title="LangGraph human-in-the-loop",
+    title="Pausing a graph for review",
+    audience="Intermediate devs",
+    target_minutes=2,  # 150 words over 2 sections: about 150 words each
+    outcomes=["Pause a graph with interrupt"],
+    outline=["Why pause", "How to resume"],
+)
+SCRIPT_FACTS = [
+    ScriptFact(claim="interrupt pauses the graph", source_id="src-1"),
+    ScriptFact(claim="Command resumes it", source_id="src-2"),
+]
+
+
+def narration(words: int, start: str = "Word") -> str:
+    """A spoken sentence of `words` words."""
+    return " ".join([start] + ["word"] * (words - 1)) + "."
+
+
+def section(*scenes: tuple[str, list[int]]) -> ScriptSection:
+    """Scenes as (narration, [F# it cites])."""
+    return ScriptSection(
+        scenes=[
+            DraftScene(
+                title=f"Scene {n}",
+                narration=text,
+                on_screen_text="A short headline",
+                visual="title_card",
+                claims=[DraftClaim(text=f"Fact {f}", fact=f) for f in facts],
+            )
+            for n, (text, facts) in enumerate(scenes, start=1)
+        ]
+    )
+
+
+def coverage(*answers: tuple[bool, int]) -> SentenceChecks:
+    """One (factual, claim number) per sentence, in order."""
+    return SentenceChecks(
+        sentences=[
+            SentenceCheck(sentence=n, factual=factual, claim=claim)
+            for n, (factual, claim) in enumerate(answers, start=1)
+        ]
+    )
+
+
+def first_draft() -> list[BaseModel | str]:
+    """The model's replies for VIDEO: two sections of one scene each, then their coverage
+    checks. Scene 1's second sentence states a fact no claim covers."""
+    return [
+        section((narration(150, "Pausing") + " " + narration(5, "Interrupt"), [1])),
+        section((narration(150, "Resuming"), [2])),
+        coverage((False, 0), (True, 0)),
+        coverage((True, 1)),
+    ]

@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { VideoRow } from "@/app/(studio)/topics/[topicId]/video-row";
 import { Unavailable } from "@/app/(studio)/unavailable";
 import { DecisionSignals } from "@/components/decision-signals";
+import { StatusBadge } from "@/components/status";
 import { StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -26,6 +27,7 @@ import {
   type VideoSummary,
 } from "@/lib/api";
 import { getTopic as getSampleTopic, type MockTopic } from "@/lib/mock";
+import { videoHref } from "@/lib/video-progress";
 
 /**
  * Reads the topic id from the URL, so it renders inside the page's Suspense boundary.
@@ -113,7 +115,7 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
             {topic.videos.length ? (
               <ol className="flex flex-col divide-y">
                 {topic.videos.map((video) => (
-                  <PlannedVideo key={video.id} video={video} />
+                  <PlannedVideo key={video.id} topicId={topic.id} video={video} />
                 ))}
               </ol>
             ) : (
@@ -206,16 +208,30 @@ function SampleTopic({ topic }: { topic: MockTopic }) {
   );
 }
 
-/** A planned video: its title and what a viewer can do after watching. Its stages come later. */
-function PlannedVideo({ video }: { video: VideoSummary }) {
+const SCRIPT_STATUS: Record<VideoSummary["script_status"], string> = {
+  not_started: "Script not started",
+  running: "Writing script",
+  needs_you: "Script needs your review",
+  done: "Script approved",
+  failed: "Script failed",
+};
+
+/** A planned video: its title, what a viewer can do after watching, and where its script is. */
+function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary }) {
   return (
-    <li className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-      <p className="font-medium">
-        <span className="text-muted-foreground">{video.episode}.</span> {video.title}
-      </p>
-      {video.plan && (
-        <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
-      )}
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
+        <Link
+          href={videoHref(topicId, video.id, "script")}
+          className="font-medium underline-offset-4 hover:underline"
+        >
+          <span className="text-muted-foreground">{video.episode}.</span> {video.title}
+        </Link>
+        {video.plan && (
+          <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
+        )}
+      </div>
+      <StatusBadge status={video.script_status}>{SCRIPT_STATUS[video.script_status]}</StatusBadge>
     </li>
   );
 }

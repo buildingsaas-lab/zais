@@ -30,7 +30,8 @@ export function useJobCommands(jobId: string) {
   };
 }
 
-function errorMessage(failure: unknown): string {
+/** The API's `detail` message, or a generic one. */
+export function errorMessage(failure: unknown): string {
   const detail = (failure as { detail?: unknown }).detail;
   return typeof detail === "string" ? detail : "That didn't work. Try again.";
 }
