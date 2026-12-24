@@ -87,11 +87,11 @@ Done when: the topic page shows the research pack with sources and fact-check re
 
 Goal: a script per video, in my voice, approved by me before anything renders.
 
-- [ ] Voice and style guide — `voice/style_guide.md`
-- [ ] Script writer per video — scenes with narration; every factual claim carries a `source_id`; limits stated in the prompt
-- [ ] Script checks — spoken form (no `/ ^ ( ) [ ] =` in narration), claim coverage of narration sentences (see `docs/pipeline.md` §3)
-- [ ] Human review with `interrupt()` — edit narration, Approve → `Command(resume=...)` → route to Voiceover
-- [ ] Editing a scene marks only that scene's clip and render as stale
+- [x] Voice and style guide — `voice/style_guide.md` (a starter draft: edit it to sound like you)
+- [x] Script writer per video — scenes with narration; every factual claim carries a `source_id`; limits stated in the prompt
+- [x] Script checks — spoken form (no `/ ^ ( ) [ ] =` in narration), repeated sentences dropped, claim coverage of narration sentences (see `docs/pipeline.md` §3)
+- [x] Human review with `interrupt()` — edit narration, Approve → `Command(resume=...)` → route to Voiceover; Request changes with a note (2 rounds max)
+- [x] Editing a scene marks only that scene's clip and render as stale (new `narration_hash`; M7 compares it)
 
 Done when: a script pauses for review, edits are saved, and Approve resumes the graph.
 
