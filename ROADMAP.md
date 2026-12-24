@@ -73,12 +73,13 @@ Done when: creating a topic in the UI runs the analyzer and shows the decision w
 
 Goal: a sourced research pack shared by all the topic's videos.
 
-- [ ] `SearchProvider` interface (plain async fn, wrapped as a LangChain tool) + `FakeSearch` for tests
-- [ ] First search backend — pick SearXNG (self-hosted) or Tavily
-- [ ] Research tools — fetch/extract, GitHub, papers (`research/`)
-- [ ] Source store with pgvector
-- [ ] Parallel research workers via `Send` → topic research pack
-- [ ] Fact-check loop — max 2 rounds, records why it stopped; claims without a source are flagged, never stated as fact
+- [x] `SearchProvider` interface (plain async fn, wrapped as a LangChain tool) + `FakeSearch` for tests
+- [x] First search backend — SearXNG, self-hosted in Docker Compose
+- [x] Research tools — fetch/extract (trafilatura), GitHub READMEs, arXiv abstracts (`research/`)
+- [x] Source store with pgvector — sources shared across topics by URL, chunks embedded with `qwen3-embedding:0.6b`
+- [x] Parallel research workers via `Send` → topic research pack
+- [x] Fact-check loop — max 2 rounds, records why it stopped; claims without a source are flagged, never stated as fact
+- [x] Episode plan — title, outcomes and outline per video; creates the topic's videos (moved up from M6; approval comes with M6)
 
 Done when: the topic page shows the research pack with sources and fact-check results.
 

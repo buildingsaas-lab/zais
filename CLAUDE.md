@@ -44,7 +44,8 @@ api/          FastAPI: routers/ (topics, videos, jobs, assets), schemas/ (API mo
 graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py, nodes/ (one file per node), prompts/
               (versioned .md + loader), llm.py (model per node, structured output + retries),
               rubric.py, checkpointer.py (Postgres), tracing.py; tests/fakes.py = scripted models
-research/     search.py (SearchProvider), fetch/github/papers tools, source store
+research/     search.py (SearchProvider, SearXNG), fetch.py, github.py, papers.py, chunks.py, store.py
+              (SourceStore, pgvector), researcher.py (what graph nodes call), tools.py (LangChain tools)
 library/      ingest.py, describe.py, search.py (search_library) for the media library
 voice/        tts.py (TTSProvider, KokoroTTS, QwenCloneTTS), timestamps.py, style_guide.md
 render/       renderer.py (interface), hyperframes_backend.py, remotion_backend.py, templates/
@@ -69,7 +70,7 @@ Keep this list accurate. Run everything from the repo root.
 - Worker: `make worker` → `uv run python -m workers.worker` (runs queued jobs; one per machine; without
   it jobs stay queued and the Analyzing screen says no worker is running)
 - Web: `make web` → `pnpm --dir web dev` (http://localhost:3000)
-- Infra: `make infra` (Postgres :5434, Redis :6379, RustFS S3 :9000 / console :9001) · `make infra-down`
+- Infra: `make infra` (Postgres :5434, Redis :6379, RustFS S3 :9000 / console :9001, SearXNG :8888) · `make infra-down`
 - Migrations: `make migrate` (upgrade to head) · `make migration m="what changed"` (autogenerate, then review it)
 - Web client types: `make api-types` (writes `web/lib/openapi.json` + `web/lib/api-types.ts`; run after any API change)
 - Tests: `make test` → `uv run pytest` · `pnpm --dir web test` (placeholder until the first web test).
@@ -78,7 +79,8 @@ Keep this list accurate. Run everything from the repo root.
 - Lint/format/types: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `uv run mypy` (strict, `api/`, `graph/`, `workers/`) · `pnpm --dir web lint` · `pnpm --dir web typecheck`
 - Format (write): `uv run ruff format .`
 - Web build: `pnpm --dir web build`
-- Local model: `ollama pull qwen3:8b` (Ollama at `OLLAMA_URL`; model per node via `MODEL_ANALYZE`, …)
+- Local models: `ollama pull qwen3:8b` and `ollama pull qwen3-embedding:0.6b` (Ollama at `OLLAMA_URL`; model per
+  node via `MODEL_ANALYZE`, `MODEL_RESEARCH`, `MODEL_FACT_CHECK`, `MODEL_PLAN`; embeddings via `MODEL_EMBED`)
 
 Not set up yet (add when the package exists):
 - Evals: `uv run python -m evals.run_evals`
