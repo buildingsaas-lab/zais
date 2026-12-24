@@ -5,7 +5,7 @@ throwaway databases built from the migrations, Redis in a spare database that is
 each test. When a service isn't running, its tests are skipped with the reason.
 """
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from urllib.parse import urlsplit
 
 import psycopg
@@ -14,8 +14,10 @@ import redis
 from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.config import Settings, get_settings
+from api.db.session import make_engine, make_sessionmaker
 from api.main import create_app
 from api.tests.database import alembic_config, libpq_url, recreate_database
 
@@ -42,6 +44,16 @@ def db(database_url: str) -> Iterator[psycopg.Connection]:
         ).fetchall()
         names = ", ".join(f'"{name}"' for (name,) in tables)
         connection.execute(f"TRUNCATE {names} CASCADE")
+
+
+@pytest.fixture
+async def sessionmaker(
+    database_url: str, db: psycopg.Connection
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Async sessions on the test database (tables emptied after the test, by `db`)."""
+    engine = make_engine(database_url)
+    yield make_sessionmaker(engine)
+    await engine.dispose()
 
 
 @pytest.fixture

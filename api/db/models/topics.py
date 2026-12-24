@@ -30,6 +30,8 @@ class Topic(IdMixin, TimestampMixin, Base):
     # What the topic analysis decided (None until it has run): format, and the scored rubric.
     format: Mapped[TopicFormat | None] = mapped_column(enum_type(TopicFormat, "topic_format"))
     decision: Mapped[dict[str, Any] | None]
+    # Why the fact check stopped, e.g. "Round 2: 3 of 4 flagged facts now supported".
+    fact_check_note: Mapped[str | None]
 
     videos: Mapped[list["Video"]] = relationship(
         back_populates="topic", cascade="all, delete-orphan", order_by="Video.episode"
@@ -46,6 +48,8 @@ class Video(IdMixin, TimestampMixin, Base):
     episode: Mapped[int] = mapped_column(default=1, server_default="1")
     title: Mapped[str]
     status: Mapped[Status] = status_column()
+    # From the episode plan: {"outcomes": [...], "outline": [...]}. None for videos added by hand.
+    plan: Mapped[dict[str, Any] | None]
 
     topic: Mapped[Topic] = relationship(back_populates="videos")
     scenes: Mapped[list["Scene"]] = relationship(
