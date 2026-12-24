@@ -1,8 +1,11 @@
 import { Plus, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { VideoRow } from "@/app/(studio)/topics/[topicId]/video-row";
+import { Unavailable } from "@/app/(studio)/unavailable";
+import { DecisionSignals } from "@/components/decision-signals";
 import { StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,43 +18,135 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { getTopic, type MockTopic } from "@/lib/mock";
+import { type DecisionSignal, getTopic, type TopicDetail, type TopicFormat } from "@/lib/api";
+import { getTopic as getSampleTopic, type MockTopic } from "@/lib/mock";
 
-function topicSummary(topic: MockTopic): string {
-  const count = topic.videos.length;
-  const format = topic.format === "series" ? `Series · ${count} videos` : "Single video";
-  return `${format} · ${topic.audience.toLowerCase()} · one research pack shared by every video`;
-}
-
-/** Reads the topic id from the URL, so it renders inside the page's Suspense boundary. */
+/**
+ * Reads the topic id from the URL, so it renders inside the page's Suspense boundary.
+ * Sample topics come from the mock data; every other topic comes from the API.
+ */
 export async function TopicDetails({ params }: Pick<PageProps<"/topics/[topicId]">, "params">) {
   const { topicId } = await params;
-  const topic = getTopic(topicId);
-  if (!topic) notFound();
+  const sample = getSampleTopic(topicId);
+  if (sample) return <SampleTopic topic={sample} />;
+
+  await connection();
+  const topic = await getTopic(topicId);
+  if (topic.error === "not_found") notFound();
+  if (topic.error) return <Unavailable what="this topic" />;
+  return <AnalyzedTopic topic={topic.data} />;
+}
+
+function TopicHeader({
+  title,
+  summary,
+  actions,
+}: {
+  title: string;
+  summary: string;
+  actions: React.ReactNode;
+}) {
+  return (
+    <header className="flex flex-col gap-3.5">
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link href="/topics">Topics</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>{title}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
+          <p className="mt-1 text-muted-foreground">{summary}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">{actions}</div>
+      </div>
+    </header>
+  );
+}
+
+function formatLabel(format: TopicFormat, videos: number): string {
+  return format === "series" ? `Series · ${videos} videos` : "Single video";
+}
+
+/** A topic from the API: its analysis decision so far. Videos arrive with the episode plan. */
+function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
+  const { decision } = topic;
+  const summary = decision
+    ? `${formatLabel(decision.format, decision.videos)} · ${topic.audience.toLowerCase()} · ~${topic.target_minutes} min each`
+    : `Being analyzed · ${topic.audience.toLowerCase()} · ~${topic.target_minutes} min videos`;
+  const analysisHref = `/topics/${topic.id}/analyzing`;
 
   return (
     <>
-      <header className="flex flex-col gap-3.5">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link href="/topics">Topics</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{topic.title}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-[28px] font-semibold tracking-tight">{topic.title}</h1>
-            <p className="mt-1 text-muted-foreground">{topicSummary(topic)}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <TopicHeader
+        title={topic.title}
+        summary={summary}
+        actions={
+          <Button variant={decision ? "outline" : "default"} asChild>
+            <Link href={analysisHref}>{decision ? "View analysis" : "Watch the analysis"}</Link>
+          </Button>
+        }
+      />
+
+      <div className="flex flex-wrap items-start gap-5">
+        <Card className="min-w-0 flex-[2_1_32rem]">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">
+              <h2>Videos</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-[13px] text-muted-foreground">
+              No videos yet. Research and the episode plan add them, one per planned video.
+            </p>
+          </CardContent>
+        </Card>
+
+        <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
+          {decision ? (
+            <DecisionCard
+              format={decision.format}
+              signals={decision.signals}
+              reason={decision.reason}
+            />
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base font-semibold">
+                  <h2>Single video or series</h2>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-[13px] text-muted-foreground">
+                  Decided once the analysis finishes.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** A sample topic from the mock data, with videos, research and every stage filled in. */
+function SampleTopic({ topic }: { topic: MockTopic }) {
+  const summary = `${formatLabel(topic.format, topic.videos.length)} · ${topic.audience.toLowerCase()} · one research pack shared by every video`;
+  return (
+    <>
+      <TopicHeader
+        title={topic.title}
+        summary={summary}
+        actions={
+          <>
             <Button variant="outline">
               <RotateCw />
               Re-run research
@@ -60,9 +155,9 @@ export async function TopicDetails({ params }: Pick<PageProps<"/topics/[topicId]
               <Plus />
               Add video
             </Button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-start gap-5">
         <Card className="min-w-0 flex-[2_1_32rem] gap-0 pb-0">
@@ -83,7 +178,7 @@ export async function TopicDetails({ params }: Pick<PageProps<"/topics/[topicId]
 
         <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
           <ResearchPackCard topic={topic} />
-          <DecisionCard topic={topic} />
+          <DecisionCard format={topic.format} signals={topic.signals} />
         </div>
       </div>
     </>
@@ -116,29 +211,25 @@ function ResearchPackCard({ topic }: { topic: MockTopic }) {
   );
 }
 
-function DecisionCard({ topic }: { topic: MockTopic }) {
+function DecisionCard({
+  format,
+  signals,
+  reason,
+}: {
+  format: TopicFormat;
+  signals: DecisionSignal[];
+  reason?: string;
+}) {
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base font-semibold">
-          <h2>{topic.format === "series" ? "Why a series" : "Why a single video"}</h2>
+          <h2>{format === "series" ? "Why a series" : "Why a single video"}</h2>
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <ul className="flex flex-col gap-3">
-          {topic.signals.map((signal) => (
-            <li key={signal.name} className="flex flex-col gap-1.5">
-              <div className="flex justify-between text-[13px]">
-                <span className="font-medium">{signal.name}</span>
-                <span className="text-muted-foreground">{signal.value}</span>
-              </div>
-              <Progress
-                value={Math.round(signal.score * 100)}
-                aria-label={`${signal.name}: ${signal.value}`}
-              />
-            </li>
-          ))}
-        </ul>
+      <CardContent className="gap-3">
+        {reason && <p className="text-[13px] text-muted-foreground">{reason}</p>}
+        <DecisionSignals signals={signals} />
       </CardContent>
     </Card>
   );

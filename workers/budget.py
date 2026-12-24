@@ -12,7 +12,8 @@ class Price:
 
 
 PRICES: dict[str, Price] = {
-    "qwen3:8b": Price(input=0, output=0),  # local, via Ollama
+    # Keys are the `provider:model` names from config (MODEL_ANALYZE, ...).
+    "ollama:qwen3:8b": Price(input=0, output=0),  # local
     # Used by the dummy jobs until real nodes land, priced like a mid-size cloud model.
     "demo-cloud": Price(input=3.00, output=15.00),
 }

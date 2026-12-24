@@ -17,19 +17,21 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 
-const TARGET_LENGTHS = ["10–15 min", "20–30 min", "45+ min"];
+/** What each length option sends: the middle of its range, which the analysis sizes videos by. */
+const TARGET_LENGTHS = [
+  { label: "10–15 min", minutes: 12 },
+  { label: "20–30 min", minutes: 25 },
+  { label: "45+ min", minutes: 45 },
+];
 const AUDIENCES = ["Beginners", "Intermediate devs", "Advanced"];
 
-/**
- * New topic: saves it and starts its analysis, then opens the Analyzing screen.
- * Target length and audience aren't sent yet; the analysis graph (M4) adds them to the topic.
- */
+/** New topic: saves it and starts its analysis, then opens the Analyzing screen. */
 export function NewTopicForm() {
   const router = useRouter();
   const ids = { topic: useId(), length: useId(), audience: useId(), notes: useId(), error: useId() };
   const [topic, setTopic] = useState("");
   const [notes, setNotes] = useState("");
-  const [targetLength, setTargetLength] = useState("20–30 min");
+  const [targetLength, setTargetLength] = useState(TARGET_LENGTHS[1]);
   const [audience, setAudience] = useState("Intermediate devs");
   const [showError, setShowError] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -45,7 +47,9 @@ export function NewTopicForm() {
     setIsSaving(true);
     setSaveError(null);
     try {
-      const { data } = await api.POST("/topics", { body: { title: topic, brief: notes } });
+      const { data } = await api.POST("/topics", {
+        body: { title: topic, brief: notes, audience, target_minutes: targetLength.minutes },
+      });
       if (data) {
         router.push(`/topics/${data.id}/analyzing`);
         return;
@@ -87,15 +91,20 @@ export function NewTopicForm() {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={ids.length}>Target length</Label>
-              <Select value={targetLength} onValueChange={setTargetLength}>
+              <Select
+                value={targetLength.label}
+                onValueChange={(label) =>
+                  setTargetLength(TARGET_LENGTHS.find((length) => length.label === label) ?? targetLength)
+                }
+              >
                 <SelectTrigger id={ids.length} className="w-full">
                   {/* Children so the value shows before hydration too. */}
-                  <SelectValue>{targetLength}</SelectValue>
+                  <SelectValue>{targetLength.label}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {TARGET_LENGTHS.map((length) => (
-                    <SelectItem key={length} value={length}>
-                      {length}
+                    <SelectItem key={length.label} value={length.label}>
+                      {length.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

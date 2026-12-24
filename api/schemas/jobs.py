@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from api.db.base import utc_now
 from api.db.models.jobs import JobKind, StopReason
 from api.status import Status
+from graph.schemas import DecisionSignal
 
 
 class EventBase(BaseModel):
@@ -76,6 +77,7 @@ class DecisionEvent(EventBase):
     format: Literal["single", "series"]
     videos: int
     reason: str
+    signals: list[DecisionSignal] = Field(default_factory=list)
 
 
 class ResearchWorkerEvent(EventBase):

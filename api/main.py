@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from api.config import Settings, get_settings
 from api.db.session import make_engine, make_sessionmaker
-from api.routers import jobs, topics
+from api.routers import jobs, topics, workers
 from workers.queue import connect_redis
 
 
@@ -43,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(topics.router)
     app.include_router(jobs.router)
+    app.include_router(workers.router)
     return app
 
 

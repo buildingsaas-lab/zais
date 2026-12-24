@@ -5,7 +5,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.db.models import TopicFormat
 from api.status import Status
+from graph.schemas import TopicDecision
 
 
 class TopicCreate(BaseModel):
@@ -13,6 +15,8 @@ class TopicCreate(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     brief: str = Field(default="", max_length=4000)
+    audience: str = Field(default="Intermediate devs", min_length=1, max_length=100)
+    target_minutes: int = Field(default=25, ge=5, le=120, description="Target length of one video")
     # Spend limit for the analysis job; the API's JOB_BUDGET_USD when left out.
     budget_usd: float | None = Field(default=None, gt=0, le=100)
 
@@ -33,6 +37,10 @@ class TopicSummary(BaseModel):
     title: str
     brief: str
     status: Status
+    audience: str
+    target_minutes: int
+    # Set by the topic analysis; None until it has run.
+    format: TopicFormat | None
     created_at: datetime
     updated_at: datetime
 
@@ -43,5 +51,6 @@ class TopicDetail(TopicSummary):
     )
 
     videos: list[VideoSummary]
+    decision: TopicDecision | None
     # The topic's latest analysis job, for the Analyzing screen.
     analysis_job_id: uuid.UUID | None = None

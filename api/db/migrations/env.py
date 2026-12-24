@@ -24,6 +24,11 @@ def database_url() -> str:
     return url
 
 
+def include_name(name: str | None, type_: str, _parents: object) -> bool:
+    """Leave LangGraph's checkpoint tables alone: its `setup()` creates and migrates them."""
+    return not (type_ == "table" and name is not None and name.startswith("checkpoint"))
+
+
 def run_migrations_offline() -> None:
     """Print the SQL instead of running it (`alembic upgrade head --sql`)."""
     context.configure(
@@ -37,7 +42,9 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection, target_metadata=target_metadata, include_name=include_name
+    )
     with context.begin_transaction():
         context.run_migrations()
 

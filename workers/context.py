@@ -1,17 +1,28 @@
 """What a job handler gets: a way to send events, wait, and record each finished step."""
 
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.base import utc_now
 from api.db.models import Job
 from api.schemas.jobs import JobEvent, ProgressEvent, UsageEvent
+from graph.llm import Models
 from workers import events
 from workers.budget import Usage
 
 Pause = Callable[[float], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class Services:
+    """Long-lived things the worker sets up once and hands to every job."""
+
+    checkpointer: BaseCheckpointSaver[str]
+    models: Models
 
 
 class Cancelled(Exception):
@@ -23,9 +34,17 @@ class OverBudget(Exception):
 
 
 class JobContext:
-    def __init__(self, job: Job, session: AsyncSession, redis: Redis, pause: Pause) -> None:
+    def __init__(
+        self,
+        job: Job,
+        session: AsyncSession,
+        redis: Redis,
+        pause: Pause,
+        services: Services,
+    ) -> None:
         self.job = job
-        self._session = session
+        self.session = session
+        self.services = services
         self._redis = redis
         self._pause = pause
 
@@ -47,14 +66,14 @@ class JobContext:
     async def checkpoint(self, step: str, progress: float, usage: Usage | None = None) -> None:
         """Record a finished step and what it spent, then stop if cancelled or over budget."""
         job = self.job
-        await self._session.refresh(job, ["cancel_requested"])
+        await self.session.refresh(job, ["cancel_requested"])
         job.step = step
         job.progress = progress
         if usage:
             job.input_tokens += usage.input_tokens
             job.output_tokens += usage.output_tokens
             job.cost_usd += usage.cost_usd
-        await self._session.commit()
+        await self.session.commit()
 
         await self.send(ProgressEvent(value=progress))
         if usage:

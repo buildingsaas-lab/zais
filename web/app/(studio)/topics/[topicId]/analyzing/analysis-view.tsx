@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { Check } from "lucide-react";
 import Link from "next/link";
 
+import { DecisionSignals } from "@/components/decision-signals";
 import { StatTile } from "@/components/stat-tile";
 import { StatusBadge, StatusBar, StatusDot } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
@@ -15,20 +16,26 @@ import type { JobDetail, Status } from "@/lib/api";
 import { formatClock } from "@/lib/format";
 import { useJobCommands } from "@/lib/job-commands";
 import { jobState, secondsBetween, useJobEvents } from "@/lib/job-events";
+import { useLiveWorkers } from "@/lib/workers";
 
 type JobState = ReturnType<typeof jobState>;
 
 /** The line above the title: where the analysis is and how long it has taken. */
-function headline(job: JobState, elapsed: number): { status: Status; text: string } {
+function headline(
+  job: JobState,
+  elapsed: number,
+  liveWorkers: number | null
+): { status: Status; text: string } {
   const took = formatClock(elapsed);
+  if (job.status === "not_started" && liveWorkers === 0) {
+    return { status: "needs_you", text: "Queued · no worker is running" };
+  }
   if (job.status === "not_started") {
     return { status: "not_started", text: "Queued · waiting for a worker" };
   }
   if (job.status === "running") return { status: "running", text: `Analyzing · ${took} elapsed` };
   if (job.stopReason === "over_budget") return { status: "needs_you", text: "Paused · over budget" };
-  if (job.status === "done") {
-    return { status: "needs_you", text: `Episode plan needs you · took ${took}` };
-  }
+  if (job.status === "done") return { status: "done", text: `Topic analyzed · took ${took}` };
   if (job.stopReason === "cancelled") return { status: "failed", text: "Cancelled" };
   return { status: "failed", text: `Failed · ${job.message ?? "unknown error"}` };
 }
@@ -51,8 +58,10 @@ export function AnalysisView({
   const startedAt = current.startedAt;
   const sinceStart = (at: string) => (startedAt ? secondsBetween(startedAt, at) : 0);
   const lastAt = records.at(-1)?.event.at;
-  const { status, text } = headline(current, lastAt ? sinceStart(lastAt) : 0);
-  const isActive = current.status === "not_started" || current.status === "running";
+  const isQueued = current.status === "not_started";
+  const liveWorkers = useLiveWorkers(isQueued);
+  const { status, text } = headline(current, lastAt ? sinceStart(lastAt) : 0, liveWorkers);
+  const isActive = isQueued || current.status === "running";
   const isPaused = current.status === "needs_you" && current.stopReason === "over_budget";
   const topicHref = `/topics/${topicId}`;
 
@@ -67,13 +76,13 @@ export function AnalysisView({
             </p>
             <h1 className="mt-1.5 text-[28px] font-semibold tracking-tight">{topicTitle}</h1>
             <p className="mt-1 text-muted-foreground">
-              You can leave this page. Zais will tell you when the episode plan needs you.
+              You can leave this page. The decision is saved on the topic.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {current.status === "done" && (
               <Button asChild>
-                <Link href={topicHref}>Review episode plan</Link>
+                <Link href={topicHref}>Open topic</Link>
               </Button>
             )}
             {isActive && (
@@ -95,6 +104,8 @@ export function AnalysisView({
           </p>
         )}
       </header>
+
+      {isQueued && liveWorkers === 0 && <NoWorker />}
 
       {isPaused && (
         <BudgetPaused
@@ -175,6 +186,25 @@ export function AnalysisView({
         </div>
       </div>
     </>
+  );
+}
+
+/** The job is queued but nothing will run it: say how to start a worker. */
+function NoWorker() {
+  return (
+    <section
+      aria-labelledby="no-worker"
+      className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
+    >
+      <h2 id="no-worker" className="font-semibold text-amber-900">
+        No worker is running
+      </h2>
+      <p className="text-[13px] text-amber-900">
+        Jobs run in a separate process. Start one from the repo root with{" "}
+        <code className="rounded bg-amber-100 px-1 font-mono">make worker</code>; it picks up
+        this analysis as soon as it starts.
+      </p>
+    </section>
   );
 }
 
@@ -260,11 +290,14 @@ function StepBadge({ status }: { status: Status }) {
 
 function Decision({ state }: { state: AnalysisState }) {
   if (!state.decision) return null;
-  const { format, videos, reason } = state.decision;
+  const { format, videos, reason, signals } = state.decision;
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-zinc-50 px-3 py-2.5 text-[13px]">
-      <Badge>{format === "series" ? `Series · ${videos} videos` : "Single video"}</Badge>
-      <span className="text-muted-foreground">{reason}</span>
+    <div className="flex flex-col gap-3 rounded-md border bg-zinc-50 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <Badge>{format === "series" ? `Series · ${videos} videos` : "Single video"}</Badge>
+        <span className="text-muted-foreground">{reason}</span>
+      </div>
+      <DecisionSignals signals={signals} />
     </div>
   );
 }

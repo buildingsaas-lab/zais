@@ -61,11 +61,11 @@ Done when: a dummy job's progress streams to the browser and survives a page rel
 
 Goal: a topic goes in; a single-video or series decision comes out.
 
-- [ ] `graph/` package — `state.py`, `schemas.py`, `graph.py`, `nodes/`, Postgres checkpointer (`thread_id` = job id)
-- [ ] LLM config — `ChatOllama` (`qwen3:8b` default) with the model chosen per node in config, cloud model optional per node
-- [ ] Prompts as versioned files in `graph/prompts/`, each listing the variables it expects
-- [ ] LangSmith tracing with runs named `{topic_id}/{video_id}/{node}`
-- [ ] Topic analyzer — single video vs series from a scored rubric (structured output, validate, retry ≤ 2)
+- [x] `graph/` package — `state.py`, `schemas.py`, `graph.py`, `nodes/`, Postgres checkpointer (`thread_id` = job id)
+- [x] LLM config — `ChatOllama` (`qwen3:8b` default) with the model chosen per node in config, cloud model optional per node
+- [x] Prompts as versioned files in `graph/prompts/`, each listing the variables it expects
+- [x] LangSmith tracing with runs named `{topic_id}/{video_id}/{node}` (on when `LANGSMITH_API_KEY` is set)
+- [x] Topic analyzer — single video vs series from a scored rubric (structured output, validate, retry ≤ 2)
 
 Done when: creating a topic in the UI runs the analyzer and shows the decision with its scores.
 
