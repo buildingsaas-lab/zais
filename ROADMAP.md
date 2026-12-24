@@ -1,4 +1,4 @@
-# Studio roadmap
+# Zais roadmap
 
 Everything planned for v1, in build order. Scope comes from `CLAUDE.md`; screens and routes come from
 `design/DESIGN_HANDOFF.md`. Tick a box when the feature is merged with tests, lint and types passing.
@@ -33,7 +33,7 @@ Done when: `docker compose up` gives a working DB, and the web client types rege
 
 Goal: every screen in `design/screens` rebuilt in Next.js using typed data from `web/lib/mock.ts`.
 
-- [ ] Studio layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
+- [ ] App layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
 - [ ] `/topics` — all-topics grid + new-topic form
 - [ ] `/topics/[topicId]` — videos with 4-stage progress, shared research pack, "why a series" signals
 - [ ] `/topics/[topicId]/analyzing` — live progress view (mocked stream)
@@ -152,7 +152,7 @@ Done when: `uv run python -m evals.run_evals` produces a scored report and runs 
 
 ## M11 — Trend discovery
 
-Goal: Studio suggests topics worth making, so I'm not always starting from a blank topic box.
+Goal: Zais suggests topics worth making, so I'm not always starting from a blank topic box.
 Runs after v1 is working end to end; promote it into v1 scope in `CLAUDE.md` when started.
 
 - [ ] Niche profile — my channel's subjects, audience and topics to avoid (in config, editable in Settings)

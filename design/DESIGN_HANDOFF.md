@@ -1,4 +1,4 @@
-# Studio — design handoff for Claude Code
+# Zais — design handoff for Claude Code
 
 Source canvas: https://claude.ai/artifact/Urmht8ZyAEjwuJGynY3vg8
 The `screens/*.dc.html` files are the design source. Each is a self-contained HTML mockup

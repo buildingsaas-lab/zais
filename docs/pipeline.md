@@ -1,4 +1,4 @@
-# Studio pipeline
+# Zais pipeline
 
 How a topic becomes a rendered video. Each stage lists what goes in, what comes out, the schema
 names (all in `graph/schemas.py` unless noted), where it runs, and how it is cached or capped.

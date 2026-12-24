@@ -1,6 +1,6 @@
-# CLAUDE.md — Studio (AI Content Studio)
+# CLAUDE.md — Zais (AI content studio)
 
-Studio turns a topic into a researched, fact-checked YouTube video plus repurposed posts.
+Zais turns a topic into a researched, fact-checked YouTube video plus repurposed posts.
 It is also the build for the "Building SaaS" LangChain/LangGraph series, so code should be
 clean enough to show on camera: small files, clear names, no clever tricks.
 

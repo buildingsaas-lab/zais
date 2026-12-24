@@ -1,7 +1,7 @@
 [project]
-name = "studio"
+name = "zais"
 version = "0.1.0"
-description = "AI Content Studio: topic to researched, fact-checked video plus repurposed posts."
+description = "Zais, an AI content studio: topic to researched, fact-checked video plus repurposed posts."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi[standard]",
