@@ -1,4 +1,4 @@
-# Local infra for Zais: Postgres + pgvector, Redis, RustFS (S3-compatible media store).
+# Local infra for Zais: Postgres + pgvector, Redis, RustFS (S3-compatible media store), SearXNG.
 # Start: make infra   ·   Stop: make infra-down
 # Values come from infra/.env (copy infra/.env.example). Defaults below match the example.
 name: zais
@@ -44,6 +44,21 @@ services:
       - "${S3_CONSOLE_PORT:-9001}:9001" # web console
     volumes:
       - rustfs-data:/data
+
+  # Web search for the research workers (M5). JSON API: http://localhost:8888/search?q=...&format=json
+  searxng:
+    image: searxng/searxng:latest
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-zais-local-searxng-secret}
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-8888}:8080"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
 
   # One-off: creates the media bucket once the store accepts requests, then exits.
   create-bucket:

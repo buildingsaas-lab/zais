@@ -1,0 +1,14 @@
+# SearXNG for Zais research: SearXNG's defaults, plus the JSON API the research workers call.
+# Reachable only from this machine (bound to 127.0.0.1 in docker-compose.yml), so its bot
+# limiter is off. The secret comes from SEARXNG_SECRET in infra/.env.
+use_default_settings: true
+
+server:
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json
