@@ -60,7 +60,7 @@ export type MockScene = {
   claims: MockClaim[];
 };
 
-export type MockTopic = Omit<TopicDetail, "videos"> & {
+export type MockTopic = Omit<TopicDetail, "videos" | "analysis_job_id"> & {
   format: TopicFormat;
   audience: string;
   /** Shown as-is until the API supplies it; avoids clock reads during prerender. */

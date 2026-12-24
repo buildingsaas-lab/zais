@@ -2,7 +2,7 @@ import createClient from "openapi-fetch";
 
 import type { components, paths } from "@/lib/api-types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 /**
  * Typed client for the Zais API. Paths, bodies and responses come from the generated
@@ -19,6 +19,10 @@ export type TopicCreate = Schemas["TopicCreate"];
 export type TopicSummary = Schemas["TopicSummary"];
 export type TopicDetail = Schemas["TopicDetail"];
 export type VideoSummary = Schemas["VideoSummary"];
+export type JobDetail = Schemas["JobDetail"];
+export type JobEventRecord = Schemas["JobEventRecord"];
+/** Anything a job sends while it runs; `type` says which. */
+export type JobEvent = JobEventRecord["event"];
 
 /** Returns the API health, or null when the API can't be reached. */
 export async function getHealth(): Promise<HealthResponse | null> {
@@ -28,4 +32,29 @@ export async function getHealth(): Promise<HealthResponse | null> {
   } catch {
     return null;
   }
+}
+
+/** What a server component gets back: the data, or why there isn't any. */
+export type Loaded<T> = { data: T; error?: never } | { data?: never; error: "not_found" | "unavailable" };
+
+async function load<T>(request: () => Promise<{ data?: T; response: Response }>): Promise<Loaded<T>> {
+  try {
+    const { data, response } = await request();
+    if (data !== undefined) return { data };
+    return { error: response.status === 404 ? "not_found" : "unavailable" };
+  } catch {
+    return { error: "unavailable" };
+  }
+}
+
+export function getTopic(topicId: string): Promise<Loaded<TopicDetail>> {
+  return load(() =>
+    api.GET("/topics/{topic_id}", { params: { path: { topic_id: topicId } }, cache: "no-store" })
+  );
+}
+
+export function getJob(jobId: string): Promise<Loaded<JobDetail>> {
+  return load(() =>
+    api.GET("/jobs/{job_id}", { params: { path: { job_id: jobId } }, cache: "no-store" })
+  );
 }

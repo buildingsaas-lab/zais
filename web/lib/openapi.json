@@ -1,6 +1,47 @@
 {
   "components": {
     "schemas": {
+      "DecisionEvent": {
+        "description": "Single video or series, and why.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "single",
+              "series"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "const": "decision",
+            "default": "decision",
+            "title": "Type",
+            "type": "string"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "format",
+          "videos",
+          "reason"
+        ],
+        "title": "DecisionEvent",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -28,6 +69,486 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "JobDetail": {
+        "description": "The job plus every event it has sent so far, oldest first.",
+        "properties": {
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/JobEventRecord"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/JobKind"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "topic_id",
+          "video_id",
+          "status",
+          "stop_reason",
+          "error",
+          "progress",
+          "budget_usd",
+          "cost_usd",
+          "input_tokens",
+          "output_tokens",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "events"
+        ],
+        "title": "JobDetail",
+        "type": "object"
+      },
+      "JobEventRecord": {
+        "description": "An event as stored: `id` is its place in the job's event stream (also the SSE id).",
+        "properties": {
+          "event": {
+            "discriminator": {
+              "mapping": {
+                "decision": "#/components/schemas/DecisionEvent",
+                "job": "#/components/schemas/JobStateEvent",
+                "log": "#/components/schemas/LogEvent",
+                "progress": "#/components/schemas/ProgressEvent",
+                "render_attempt": "#/components/schemas/RenderAttemptEvent",
+                "research_totals": "#/components/schemas/ResearchTotalsEvent",
+                "step": "#/components/schemas/StepEvent",
+                "usage": "#/components/schemas/UsageEvent",
+                "worker": "#/components/schemas/ResearchWorkerEvent"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JobStateEvent"
+              },
+              {
+                "$ref": "#/components/schemas/ProgressEvent"
+              },
+              {
+                "$ref": "#/components/schemas/UsageEvent"
+              },
+              {
+                "$ref": "#/components/schemas/LogEvent"
+              },
+              {
+                "$ref": "#/components/schemas/StepEvent"
+              },
+              {
+                "$ref": "#/components/schemas/DecisionEvent"
+              },
+              {
+                "$ref": "#/components/schemas/ResearchWorkerEvent"
+              },
+              {
+                "$ref": "#/components/schemas/ResearchTotalsEvent"
+              },
+              {
+                "$ref": "#/components/schemas/RenderAttemptEvent"
+              }
+            ],
+            "title": "Event"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event"
+        ],
+        "title": "JobEventRecord",
+        "type": "object"
+      },
+      "JobKind": {
+        "enum": [
+          "analyze_topic",
+          "render"
+        ],
+        "title": "JobKind",
+        "type": "string"
+      },
+      "JobResume": {
+        "description": "Continue a job that paused over budget, with a higher budget.",
+        "properties": {
+          "budget_usd": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Budget Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "budget_usd"
+        ],
+        "title": "JobResume",
+        "type": "object"
+      },
+      "JobStateEvent": {
+        "description": "The job's own status changed. `done` and `failed` are the last event a job sends.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "const": "job",
+            "default": "job",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "status",
+          "stop_reason",
+          "message"
+        ],
+        "title": "JobStateEvent",
+        "type": "object"
+      },
+      "LogEvent": {
+        "description": "One line for the activity log (Analyzing) or the critic log (Render).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Status"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "log",
+            "default": "log",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "title",
+          "detail",
+          "status"
+        ],
+        "title": "LogEvent",
+        "type": "object"
+      },
+      "ProgressEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "type": {
+            "const": "progress",
+            "default": "progress",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "value"
+        ],
+        "title": "ProgressEvent",
+        "type": "object"
+      },
+      "RenderAttemptEvent": {
+        "description": "The render critic started another try; the loop stops at `max_attempts`.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "scene_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Position"
+          },
+          "type": {
+            "const": "render_attempt",
+            "default": "render_attempt",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "scene_position",
+          "attempt",
+          "max_attempts"
+        ],
+        "title": "RenderAttemptEvent",
+        "type": "object"
+      },
+      "RenderDemoCreate": {
+        "description": "Start a dummy render job (until real renders land in M8).",
+        "properties": {
+          "scene_position": {
+            "default": 2,
+            "minimum": 1.0,
+            "title": "Scene Position",
+            "type": "integer"
+          }
+        },
+        "title": "RenderDemoCreate",
+        "type": "object"
+      },
+      "ResearchTotalsEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "facts": {
+            "title": "Facts",
+            "type": "integer"
+          },
+          "sources": {
+            "title": "Sources",
+            "type": "integer"
+          },
+          "type": {
+            "const": "research_totals",
+            "default": "research_totals",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "sources",
+          "facts"
+        ],
+        "title": "ResearchTotalsEvent",
+        "type": "object"
+      },
+      "ResearchWorkerEvent": {
+        "description": "One parallel research worker's progress; a later event for the same name replaces it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "progress": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "type": {
+            "const": "worker",
+            "default": "worker",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "name",
+          "status",
+          "progress",
+          "note"
+        ],
+        "title": "ResearchWorkerEvent",
+        "type": "object"
+      },
       "Status": {
         "description": "The one status vocabulary for every stage, shared by the DB, the API and the web app.\n\nThe web app gets it as a generated type from the OpenAPI schema (`web/lib/api-types.ts`).",
         "enum": [
@@ -40,6 +561,53 @@
         "title": "Status",
         "type": "string"
       },
+      "StepEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "step": {
+            "enum": [
+              "analyze",
+              "research",
+              "fact_check",
+              "plan"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "step",
+            "default": "step",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "step",
+          "status"
+        ],
+        "title": "StepEvent",
+        "type": "object"
+      },
+      "StopReason": {
+        "description": "Why a job stopped running. A job paused at `over_budget` can be resumed.",
+        "enum": [
+          "done",
+          "cancelled",
+          "over_budget",
+          "error"
+        ],
+        "title": "StopReason",
+        "type": "string"
+      },
       "TopicCreate": {
         "properties": {
           "brief": {
@@ -47,6 +615,19 @@
             "maxLength": 4000,
             "title": "Brief",
             "type": "string"
+          },
+          "budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Usd"
           },
           "title": {
             "maxLength": 200,
@@ -63,6 +644,18 @@
       },
       "TopicDetail": {
         "properties": {
+          "analysis_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Job Id"
+          },
           "brief": {
             "title": "Brief",
             "type": "string"
@@ -104,7 +697,8 @@
           "status",
           "created_at",
           "updated_at",
-          "videos"
+          "videos",
+          "analysis_job_id"
         ],
         "title": "TopicDetail",
         "type": "object"
@@ -147,6 +741,48 @@
           "updated_at"
         ],
         "title": "TopicSummary",
+        "type": "object"
+      },
+      "UsageEvent": {
+        "description": "Spend so far against the job's budget.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "type": {
+            "const": "usage",
+            "default": "usage",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "budget_usd"
+        ],
+        "title": "UsageEvent",
         "type": "object"
       },
       "ValidationError": {
@@ -243,6 +879,292 @@
         "summary": "Health"
       }
     },
+    "/jobs/render-demo": {
+      "post": {
+        "description": "Start a dummy render job for the Render screen's critic log. Replaced by real renders\n(`POST /videos/{id}/renders`) in M8, once videos live in the database.",
+        "operationId": "start_render_demo_jobs_render_demo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderDemoCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Render Demo",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "description": "The job and every event it has sent so far.",
+        "operationId": "read_job_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "409": {
+            "description": "The job can't do that in its current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}/events": {
+      "get": {
+        "description": "The job's events as they happen (SSE), until it is done or failed.\n\nStarts after `after` (an event id from `GET /jobs/{id}`); a reconnecting browser sends\n`Last-Event-ID` instead and carries on from there. Each event's `data` is a JobEvent.",
+        "operationId": "stream_job_events_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": "0-0",
+              "title": "After",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Job Events",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}/resume": {
+      "post": {
+        "description": "Continue a job that paused over budget, with a higher budget.",
+        "operationId": "resume_jobs__job_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "409": {
+            "description": "The job can't do that in its current state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/topics": {
       "get": {
         "operationId": "list_topics_topics_get",
@@ -268,6 +1190,7 @@
         ]
       },
       "post": {
+        "description": "Save the topic and start analysing it; follow along with `analysis_job_id`.",
         "operationId": "create_topic_topics_post",
         "requestBody": {
           "content": {

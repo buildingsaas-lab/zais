@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Topics · Zais" };
 export default function TopicsPage() {
   return (
     <TopicsBrowser topics={topics}>
-      <NewTopicForm analyzingHref={`/topics/${topics[0].id}/analyzing`} />
+      <NewTopicForm />
     </TopicsBrowser>
   );
 }

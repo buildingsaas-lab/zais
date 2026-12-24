@@ -15,30 +15,46 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api";
 
 const TARGET_LENGTHS = ["10–15 min", "20–30 min", "45+ min"];
 const AUDIENCES = ["Beginners", "Intermediate devs", "Advanced"];
 
 /**
- * New topic. Mock for M2: "Analyze topic" opens the Analyzing screen of a sample topic.
- * M4 posts to the API and opens the new topic's analysis instead.
+ * New topic: saves it and starts its analysis, then opens the Analyzing screen.
+ * Target length and audience aren't sent yet; the analysis graph (M4) adds them to the topic.
  */
-export function NewTopicForm({ analyzingHref }: { analyzingHref: string }) {
+export function NewTopicForm() {
   const router = useRouter();
   const ids = { topic: useId(), length: useId(), audience: useId(), notes: useId(), error: useId() };
   const [topic, setTopic] = useState("");
+  const [notes, setNotes] = useState("");
   const [targetLength, setTargetLength] = useState("20–30 min");
   const [audience, setAudience] = useState("Intermediate devs");
   const [showError, setShowError] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  function analyze(event: React.FormEvent<HTMLFormElement>) {
+  async function analyze(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!topic.trim()) {
       setShowError(true);
       return;
     }
-    router.push(analyzingHref);
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      const { data } = await api.POST("/topics", { body: { title: topic, brief: notes } });
+      if (data) {
+        router.push(`/topics/${data.id}/analyzing`);
+        return;
+      }
+      setSaveError("Couldn't save the topic. Try again.");
+    } catch {
+      setSaveError("Couldn't reach the API. Check it is running, then try again.");
+    }
+    setIsSaving(false);
   }
 
   const isInvalid = showError && !topic.trim();
@@ -106,12 +122,16 @@ export function NewTopicForm({ analyzingHref }: { analyzingHref: string }) {
               <Label htmlFor={ids.notes}>Notes and links</Label>
               <Textarea
                 id={ids.notes}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
                 placeholder="Anything the research should read first: links, repos, papers, your angle."
               />
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit">Analyze topic</Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? "Starting…" : "Analyze topic"}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -120,6 +140,11 @@ export function NewTopicForm({ analyzingHref }: { analyzingHref: string }) {
             >
               {showNotes ? "Hide notes and links" : "Add notes and links"}
             </Button>
+            {saveError && (
+              <p role="alert" className="text-sm text-destructive">
+                {saveError}
+              </p>
+            )}
           </div>
         </form>
       </CardContent>
