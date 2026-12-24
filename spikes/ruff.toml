@@ -1,0 +1,8 @@
+# Throwaway spike code: same rules as the repo, except HTML templates may run long.
+extend = "../pyproject.toml"
+
+[lint]
+ignore = ["E501"]
+
+[lint.isort]
+known-first-party = ["common"]
