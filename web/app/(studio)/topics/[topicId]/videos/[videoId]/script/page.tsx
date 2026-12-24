@@ -55,7 +55,7 @@ async function LiveScript({ page }: { page: VideoPage }) {
   const view = script.data;
   const job = view.status === "running" && view.job ? (await getJob(view.job.id)).data : null;
 
-  const actions = view.can_edit ? (
+  const actions = view.in_review ? (
     <ReviewActions
       videoId={video.id}
       voiceHref={videoHref(topic.id, video.id, "voice")}

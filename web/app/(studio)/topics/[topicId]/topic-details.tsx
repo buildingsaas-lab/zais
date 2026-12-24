@@ -216,13 +216,23 @@ const SCRIPT_STATUS: Record<VideoSummary["script_status"], string> = {
   failed: "Script failed",
 };
 
-/** A planned video: its title, what a viewer can do after watching, and where its script is. */
+const VOICE_STATUS: Record<VideoSummary["voice_status"], string> = {
+  not_started: "Voiceover not started",
+  running: "Making voiceover",
+  needs_you: "Voiceover needs you",
+  done: "Voiceover ready",
+  failed: "Voiceover failed",
+};
+
+/** A planned video: its title, what a viewer can do after watching, and where it is: its script,
+ * then (once the script is approved) its voiceover. */
 function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary }) {
+  const isVoiceStage = video.script_status === "done";
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
         <Link
-          href={videoHref(topicId, video.id, "script")}
+          href={videoHref(topicId, video.id, isVoiceStage ? "voice" : "script")}
           className="font-medium underline-offset-4 hover:underline"
         >
           <span className="text-muted-foreground">{video.episode}.</span> {video.title}
@@ -231,7 +241,11 @@ function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary
           <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
         )}
       </div>
-      <StatusBadge status={video.script_status}>{SCRIPT_STATUS[video.script_status]}</StatusBadge>
+      {isVoiceStage ? (
+        <StatusBadge status={video.voice_status}>{VOICE_STATUS[video.voice_status]}</StatusBadge>
+      ) : (
+        <StatusBadge status={video.script_status}>{SCRIPT_STATUS[video.script_status]}</StatusBadge>
+      )}
     </li>
   );
 }

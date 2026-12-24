@@ -31,7 +31,7 @@ export function editorScene(scene: SceneOut): EditorScene {
 
 /**
  * A video's real script, in whatever state it is: not written yet, being written (live),
- * waiting for review (edits save as you go), or approved (read-only).
+ * waiting for review, or approved. Edits save as you go in review and after approval.
  */
 export function ScriptReview({ script, job }: { script: ScriptView; job: JobDetail | null }) {
   const videoId = script.video_id;
@@ -41,22 +41,28 @@ export function ScriptReview({ script, job }: { script: ScriptView; job: JobDeta
   }
   if (script.scenes.length === 0) return null;
 
-  const isReview = script.can_edit;
   const flagged = script.scenes.reduce((total, scene) => total + scene.flagged_sentences.length, 0);
   return (
     <>
-      {isReview && (
+      {script.in_review ? (
         <p role="status" className="text-[13px] text-muted-foreground">
           Waiting for your review · edits save as you go
           {flagged > 0 && ` · ${flagged} sentence${flagged === 1 ? "" : "s"} without a source`}
           {script.review_note && ` · ${script.review_note}`}
         </p>
+      ) : (
+        script.can_edit && (
+          <p role="status" className="text-[13px] text-muted-foreground">
+            Approved · editing a scene&apos;s narration marks only that scene&apos;s voiceover clip
+            to regenerate
+          </p>
+        )
       )}
       <ScriptEditor
         key={script.job?.id}
         scenes={script.scenes.map(editorScene)}
-        readOnly={!isReview}
-        onSave={isReview ? (sceneId, edit) => saveScene(videoId, sceneId, edit) : undefined}
+        readOnly={!script.can_edit}
+        onSave={script.can_edit ? (sceneId, edit) => saveScene(videoId, sceneId, edit) : undefined}
       />
     </>
   );
