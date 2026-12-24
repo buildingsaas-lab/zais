@@ -9,6 +9,16 @@ from api.db.base import Base, IdMixin, TimestampMixin, enum_type, status_column
 from api.status import Status
 
 
+class SceneVisual(StrEnum):
+    """What a scene shows while its narration plays."""
+
+    TITLE_CARD = "title_card"
+    CODE = "code"
+    DIAGRAM = "diagram"
+    CHART = "chart"
+    SCREEN = "screen"
+
+
 class TopicFormat(StrEnum):
     SINGLE = "single"
     SERIES = "series"
@@ -65,9 +75,23 @@ class Scene(IdMixin, TimestampMixin, Base):
 
     video_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"))
     position: Mapped[int]
+    # The outline heading (from the episode plan) this scene belongs to.
+    section: Mapped[str] = mapped_column(default="", server_default="")
+    title: Mapped[str] = mapped_column(default="", server_default="")
     narration: Mapped[str] = mapped_column(default="", server_default="")
     # sha256 of the narration; a clip made from a different hash is stale.
     narration_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    # The headline shown on screen, at most 6 words.
+    on_screen_text: Mapped[str] = mapped_column(default="", server_default="")
+    visual: Mapped[SceneVisual] = mapped_column(
+        enum_type(SceneVisual, "scene_visual"),
+        default=SceneVisual.TITLE_CARD,
+        server_default=SceneVisual.TITLE_CARD.value,
+    )
+    # [{"text", "source_id"}]: the facts the narration states, each backed by a source.
+    claims: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
+    # Narration sentences that state a fact no claim covers: flagged for review, never fact.
+    flagged_sentences: Mapped[list[str]] = mapped_column(default=list, server_default="{}")
     status: Mapped[Status] = status_column()
 
     video: Mapped[Video] = relationship(back_populates="scenes")

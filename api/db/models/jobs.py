@@ -12,6 +12,7 @@ from api.status import Status
 
 class JobKind(StrEnum):
     ANALYZE_TOPIC = "analyze_topic"
+    WRITE_SCRIPT = "write_script"
     RENDER = "render"
 
 
@@ -21,6 +22,7 @@ class StopReason(StrEnum):
     DONE = "done"
     CANCELLED = "cancelled"
     OVER_BUDGET = "over_budget"
+    REVIEW = "review"  # paused for the user to review its work (e.g. a script)
     ERROR = "error"
 
 
@@ -32,7 +34,8 @@ def money_column() -> MappedColumn[float]:
 class Job(IdMixin, TimestampMixin, Base):
     """Long work done by a worker. The job id is also the LangGraph thread_id.
 
-    Status: `not_started` while queued, `running`, `needs_you` when paused (e.g. over budget),
+    Status: `not_started` while queued, `running`, `needs_you` when paused (over budget, or
+    waiting for a review),
     then `done` or `failed`; `stop_reason` records why it stopped.
     """
 
