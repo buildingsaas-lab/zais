@@ -11,10 +11,14 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { formatMinutes } from "@/lib/format";
-import { type MockScene, type MockTopic, type MockVideo, STAGES, type Stage } from "@/lib/mock";
+import type { VideoPage } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/load-video";
+import { type MockScene, STAGES, type Stage } from "@/lib/mock";
 import { videoHref } from "@/lib/video-progress";
 
-export function videoTitle(topic: MockTopic, video: MockVideo): string {
+type HeaderTopic = VideoPage["topic"];
+type HeaderVideo = VideoPage["video"];
+
+export function videoTitle(topic: HeaderTopic, video: HeaderVideo): string {
   return topic.format === "series" ? `Ep ${video.episode} · ${video.title}` : video.title;
 }
 
@@ -36,8 +40,8 @@ export function VideoHeader({
   summary,
   actions,
 }: {
-  topic: MockTopic;
-  video: MockVideo;
+  topic: HeaderTopic;
+  video: HeaderVideo;
   stage: Stage;
   summary: string;
   actions?: React.ReactNode;

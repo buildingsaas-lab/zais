@@ -23,6 +23,11 @@ export type ResearchPack = Schemas["ResearchPack"];
 export type ResearchFact = Schemas["ResearchFact"];
 export type ResearchSource = Schemas["ResearchSource"];
 export type Verdict = Schemas["Verdict"];
+export type VideoDetail = Schemas["VideoDetail"];
+export type ScriptView = Schemas["ScriptView"];
+export type SceneOut = Schemas["SceneOut"];
+export type SceneEdit = Schemas["SceneEdit"];
+export type SceneVisual = Schemas["SceneVisual"];
 export type TopicFormat = Schemas["TopicFormat"];
 /** The single-video-or-series call and the scored rubric behind it. */
 export type TopicDecision = Schemas["TopicDecision"];
@@ -69,6 +74,21 @@ export function getResearch(topicId: string): Promise<Loaded<ResearchPack>> {
   return load(() =>
     api.GET("/topics/{topic_id}/research", {
       params: { path: { topic_id: topicId } },
+      cache: "no-store",
+    })
+  );
+}
+
+export function getVideo(videoId: string): Promise<Loaded<VideoDetail>> {
+  return load(() =>
+    api.GET("/videos/{video_id}", { params: { path: { video_id: videoId } }, cache: "no-store" })
+  );
+}
+
+export function getScript(videoId: string): Promise<Loaded<ScriptView>> {
+  return load(() =>
+    api.GET("/videos/{video_id}/script", {
+      params: { path: { video_id: videoId } },
       cache: "no-store",
     })
   );
