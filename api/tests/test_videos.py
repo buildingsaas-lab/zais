@@ -94,11 +94,8 @@ def test_a_script_in_review_shows_scenes_with_sources(
 
     script = client.get(f"/videos/{video_id}/script").json()
 
-    assert (script["status"], script["can_edit"], script["revisions_left"]) == (
-        "needs_you",
-        True,
-        1,
-    )
+    assert (script["status"], script["can_edit"], script["in_review"]) == ("needs_you", True, True)
+    assert script["revisions_left"] == 1
     (scene,) = script["scenes"]
     assert scene["claims"][0]["source_title"] == "Docs A"
     assert scene["flagged_sentences"] == ["It is the best tool."]
@@ -122,16 +119,28 @@ def test_editing_narration_changes_only_that_scenes_hash(
     assert narration_hash != "old" and len(narration_hash) == 64
 
 
-def test_scenes_are_read_only_unless_waiting_for_review(
+def test_scenes_are_read_only_while_the_script_is_written(
     client: TestClient, db: psycopg.Connection
 ) -> None:
     video_id = add_video(db)
     scene_id = add_review(db, video_id)
-    db.execute("UPDATE jobs SET status = 'done', stop_reason = 'done'")
+    db.execute("UPDATE jobs SET status = 'running', stop_reason = NULL")
 
     response = client.patch(f"/videos/{video_id}/scenes/{scene_id}", json={"narration": "x"})
 
     assert response.status_code == 409
+
+
+def test_an_approved_script_stays_editable(client: TestClient, db: psycopg.Connection) -> None:
+    video_id = add_video(db)
+    scene_id = add_review(db, video_id)
+    db.execute("UPDATE jobs SET status = 'done', stop_reason = 'done'")
+
+    script = client.get(f"/videos/{video_id}/script").json()
+    response = client.patch(f"/videos/{video_id}/scenes/{scene_id}", json={"narration": "x"})
+
+    assert (script["can_edit"], script["in_review"]) == (True, False)
+    assert response.status_code == 200
 
 
 def test_review_answers_queue_the_job_again(client: TestClient, db: psycopg.Connection) -> None:

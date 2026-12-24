@@ -212,8 +212,8 @@ export interface paths {
         head?: never;
         /**
          * Edit Scene
-         * @description Save an edit while the script waits for review. A new narration gets a new hash, so only
-         *     this scene's voiceover clip and render go stale.
+         * @description Save an edit while the script waits for review, or once it's approved. A new narration
+         *     gets a new hash, so only this scene's voiceover clip and render go stale.
          */
         patch: operations["edit_scene_videos__video_id__scenes__scene_id__patch"];
         trace?: never;
@@ -259,6 +259,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{video_id}/voiceover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Voiceover */
+        get: operations["get_voiceover_videos__video_id__voiceover_get"];
+        put?: never;
+        /**
+         * Make Voiceover
+         * @description Make the clips that are missing, stale or failed. Clips that still match are kept.
+         */
+        post: operations["make_voiceover_videos__video_id__voiceover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/voiceover/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Voice Settings
+         * @description Save how the narration is spoken. A new voice or speed makes every clip stale.
+         */
+        put: operations["save_voice_settings_videos__video_id__voiceover_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workers": {
         parameters: {
             query?: never;
@@ -296,6 +337,30 @@ export interface components {
             source_url: string;
             /** Text */
             text: string;
+        };
+        /** ClipOut */
+        ClipOut: {
+            /** Audio Url */
+            audio_url: string | null;
+            /** Duration */
+            duration: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem */
+            problem: string | null;
+            provider: components["schemas"]["VoiceProvider"];
+            /** Speed */
+            speed: number;
+            /** Stale */
+            stale: ("script_changed" | "voice_changed") | null;
+            status: components["schemas"]["Status"];
+            /** Voice */
+            voice: string;
+            /** Words */
+            words: components["schemas"]["WordTiming"][];
         };
         /**
          * DecisionEvent
@@ -404,7 +469,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "analyze_topic" | "write_script" | "render";
+        JobKind: "analyze_topic" | "write_script" | "voiceover" | "render";
         /**
          * JobResume
          * @description Continue a job that paused over budget, with a higher budget.
@@ -693,6 +758,8 @@ export interface components {
         ScriptView: {
             /** Can Edit */
             can_edit: boolean;
+            /** In Review */
+            in_review: boolean;
             job: components["schemas"]["JobSummary"] | null;
             /** Review Note */
             review_note: string | null;
@@ -946,7 +1013,7 @@ export interface components {
         };
         /**
          * VideoStages
-         * @description Where each stage of the video is. Only the script runs for real so far (M6).
+         * @description Where each stage of the video is. The script and voiceover run for real so far (M7).
          */
         VideoStages: {
             /** @default not_started */
@@ -972,6 +1039,84 @@ export interface components {
             status: components["schemas"]["Status"];
             /** Title */
             title: string;
+            /** @default not_started */
+            voice_status: components["schemas"]["Status"];
+        };
+        /**
+         * VoiceProvider
+         * @enum {string}
+         */
+        VoiceProvider: "kokoro" | "qwen_clone";
+        /** VoiceScene */
+        VoiceScene: {
+            clip: components["schemas"]["ClipOut"] | null;
+            /** Position */
+            position: number;
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /** Title */
+            title: string;
+            /** Word Count */
+            word_count: number;
+        };
+        /**
+         * VoiceSettings
+         * @description How a video's narration is spoken. Saved on the video; each clip records what it used.
+         */
+        VoiceSettings: {
+            /** @default kokoro */
+            provider: components["schemas"]["VoiceProvider"];
+            /**
+             * Scene Gap Ms
+             * @default 400
+             */
+            scene_gap_ms: number;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed: number;
+            /**
+             * Voice
+             * @default af_heart
+             */
+            voice: string;
+        };
+        /** VoiceoverView */
+        VoiceoverView: {
+            job: components["schemas"]["JobSummary"] | null;
+            /** Scenes */
+            scenes: components["schemas"]["VoiceScene"][];
+            /** Script Approved */
+            script_approved: boolean;
+            settings: components["schemas"]["VoiceSettings"];
+            status: components["schemas"]["Status"];
+            /** To Make */
+            to_make: number;
+            /**
+             * Video Id
+             * Format: uuid
+             */
+            video_id: string;
+        };
+        /** WordTiming */
+        WordTiming: {
+            /** End */
+            end: number;
+            /** Index */
+            index: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "heard" | "tts" | "guess";
+            /** Start */
+            start: number;
+            /** Word */
+            word: string;
         };
         /** WorkerStatus */
         WorkerStatus: {
@@ -1525,6 +1670,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobSummary"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_voiceover_videos__video_id__voiceover_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceoverView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_voiceover_videos__video_id__voiceover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceoverView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_voice_settings_videos__video_id__voiceover_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceoverView"];
                 };
             };
             /** @description Video not found */

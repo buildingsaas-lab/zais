@@ -12,7 +12,7 @@ from api.status import Status
 
 
 class VideoStages(BaseModel):
-    """Where each stage of the video is. Only the script runs for real so far (M6)."""
+    """Where each stage of the video is. The script and voiceover run for real so far (M7)."""
 
     script: Status
     voice: Status = Status.NOT_STARTED
@@ -57,8 +57,10 @@ class ScriptView(BaseModel):
     # The latest write_script job; None before the first script is written.
     job: JobSummary | None
     scenes: list[SceneOut]
-    # True while the script waits for review: edits are saved, Approve resumes the graph.
+    # Edits save while the script waits for review and after it's approved.
     can_edit: bool
+    # Waiting for review: Approve resumes the graph, or ask for changes.
+    in_review: bool
     revisions_left: int
     # For the reviewer: a section a revision couldn't rewrite, or the revision limit.
     review_note: str | None

@@ -40,6 +40,8 @@ class VideoSummary(BaseModel):
     plan: VideoPlan | None
     # Where its script is: not started, being written, waiting for review, approved.
     script_status: Status = Status.NOT_STARTED
+    # Where its voiceover is: not started, being made, a clip to redo or check, done.
+    voice_status: Status = Status.NOT_STARTED
 
 
 class TopicSummary(BaseModel):
