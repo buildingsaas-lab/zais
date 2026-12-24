@@ -9,7 +9,7 @@ export function RetryButton() {
   const router = useRouter();
 
   return (
-    <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+    <Button variant="outline" size="xs" onClick={() => router.refresh()}>
       <RotateCw />
       Retry
     </Button>
