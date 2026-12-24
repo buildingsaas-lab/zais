@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topics/{topic_id}/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Research
+         * @description The topic's research pack: every source read, and every fact with its check verdict.
+         */
+        get: operations["get_research_topics__topic_id__research_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workers": {
         parameters: {
             query?: never;
@@ -389,6 +409,67 @@ export interface components {
              */
             scene_position: number;
         };
+        /** ResearchFact */
+        ResearchFact: {
+            /** Check Round */
+            check_round: number;
+            /** Claim */
+            claim: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Position */
+            position: number;
+            /** Question */
+            question: string;
+            /** Source Id */
+            source_id: string | null;
+            verdict: components["schemas"]["Verdict"];
+            /** Verdict Reason */
+            verdict_reason: string;
+        };
+        /** ResearchPack */
+        ResearchPack: {
+            /** Fact Check Note */
+            fact_check_note: string | null;
+            /** Facts */
+            facts: components["schemas"]["ResearchFact"][];
+            /** Sources */
+            sources: components["schemas"]["ResearchSource"][];
+            /**
+             * Topic Id
+             * Format: uuid
+             */
+            topic_id: string;
+        };
+        /** ResearchSource */
+        ResearchSource: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ResearchSummary
+         * @description Counts for the topic page's research card.
+         */
+        ResearchSummary: {
+            /** Facts */
+            facts: number;
+            /** Flagged */
+            flagged: number;
+            /** Sources */
+            sources: number;
+        };
         /** ResearchTotalsEvent */
         ResearchTotalsEvent: {
             /**
@@ -429,6 +510,11 @@ export interface components {
              */
             type: "worker";
         };
+        /**
+         * SourceKind
+         * @enum {string}
+         */
+        SourceKind: "web" | "docs" | "github" | "paper";
         /**
          * Status
          * @description The one status vocabulary for every stage, shared by the DB, the API and the web app.
@@ -515,12 +601,22 @@ export interface components {
              */
             created_at: string;
             decision: components["schemas"]["TopicDecision"] | null;
+            /** Fact Check Note */
+            fact_check_note: string | null;
             format: components["schemas"]["TopicFormat"] | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * @default {
+             *       "facts": 0,
+             *       "flagged": 0,
+             *       "sources": 0
+             *     }
+             */
+            research: components["schemas"]["ResearchSummary"];
             status: components["schemas"]["Status"];
             /** Target Minutes */
             target_minutes: number;
@@ -531,6 +627,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Video Count
+             * @default 0
+             */
+            video_count: number;
             /** Videos */
             videos: components["schemas"]["VideoSummary"][];
         };
@@ -566,6 +667,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Video Count
+             * @default 0
+             */
+            video_count: number;
         };
         /**
          * UsageEvent
@@ -604,6 +710,21 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * Verdict
+         * @enum {string}
+         */
+        Verdict: "supported" | "disputed" | "unsourced";
+        /**
+         * VideoPlan
+         * @description What the episode plan says a video covers.
+         */
+        VideoPlan: {
+            /** Outcomes */
+            outcomes: string[];
+            /** Outline */
+            outline: string[];
+        };
         /** VideoSummary */
         VideoSummary: {
             /** Episode */
@@ -613,6 +734,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            plan: components["schemas"]["VideoPlan"] | null;
             status: components["schemas"]["Status"];
             /** Title */
             title: string;
@@ -932,6 +1054,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicDetail"];
+                };
+            };
+            /** @description Topic not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_research_topics__topic_id__research_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchPack"];
                 };
             };
             /** @description Topic not found */

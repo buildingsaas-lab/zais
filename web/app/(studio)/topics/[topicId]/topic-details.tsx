@@ -18,7 +18,13 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { type DecisionSignal, getTopic, type TopicDetail, type TopicFormat } from "@/lib/api";
+import {
+  type DecisionSignal,
+  getTopic,
+  type TopicDetail,
+  type TopicFormat,
+  type VideoSummary,
+} from "@/lib/api";
 import { getTopic as getSampleTopic, type MockTopic } from "@/lib/mock";
 
 /**
@@ -76,7 +82,7 @@ function formatLabel(format: TopicFormat, videos: number): string {
   return format === "series" ? `Series · ${videos} videos` : "Single video";
 }
 
-/** A topic from the API: its analysis decision so far. Videos arrive with the episode plan. */
+/** A topic from the API: its decision, research pack and planned videos, once analyzed. */
 function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
   const { decision } = topic;
   const summary = decision
@@ -104,13 +110,28 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[13px] text-muted-foreground">
-              No videos yet. Research and the episode plan add them, one per planned video.
-            </p>
+            {topic.videos.length ? (
+              <ol className="flex flex-col divide-y">
+                {topic.videos.map((video) => (
+                  <PlannedVideo key={video.id} video={video} />
+                ))}
+              </ol>
+            ) : (
+              <p className="text-[13px] text-muted-foreground">
+                No videos yet. Research and the episode plan add them, one per planned video.
+              </p>
+            )}
           </CardContent>
         </Card>
 
         <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
+          {decision && (
+            <ResearchPackCard
+              {...topic.research}
+              note={topic.fact_check_note}
+              href={`/topics/${topic.id}/research`}
+            />
+          )}
           {decision ? (
             <DecisionCard
               format={decision.format}
@@ -177,7 +198,7 @@ function SampleTopic({ topic }: { topic: MockTopic }) {
         </Card>
 
         <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
-          <ResearchPackCard topic={topic} />
+          <ResearchPackCard {...topic.research} />
           <DecisionCard format={topic.format} signals={topic.signals} />
         </div>
       </div>
@@ -185,8 +206,34 @@ function SampleTopic({ topic }: { topic: MockTopic }) {
   );
 }
 
-function ResearchPackCard({ topic }: { topic: MockTopic }) {
-  const { facts, sources, flagged } = topic.research;
+/** A planned video: its title and what a viewer can do after watching. Its stages come later. */
+function PlannedVideo({ video }: { video: VideoSummary }) {
+  return (
+    <li className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+      <p className="font-medium">
+        <span className="text-muted-foreground">{video.episode}.</span> {video.title}
+      </p>
+      {video.plan && (
+        <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
+      )}
+    </li>
+  );
+}
+
+function ResearchPackCard({
+  facts,
+  sources,
+  flagged,
+  note,
+  href,
+}: {
+  facts: number;
+  sources: number;
+  flagged: number;
+  note?: string | null;
+  /** The research page; sample topics have none. */
+  href?: string;
+}) {
   return (
     <Card>
       <CardHeader className="flex items-center justify-between">
@@ -203,9 +250,12 @@ function ResearchPackCard({ topic }: { topic: MockTopic }) {
           <StatTile label="Sources" value={sources} />
           <StatTile label="Flagged" value={flagged} highlight={flagged > 0} />
         </dl>
-        <Button variant="outline" size="sm">
-          Open research
-        </Button>
+        {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
+        {href && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={href}>Open research</Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

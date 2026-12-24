@@ -12,7 +12,8 @@ from graph.llm import StructuredModel
 
 @dataclass
 class ScriptedModels:
-    """Answers each call with the next scripted reply: a model, or raw text (maybe invalid)."""
+    """Answers each call with the next scripted reply for the schema asked: a model of that schema,
+    or raw text (maybe invalid). Matching by schema keeps parallel nodes deterministic."""
 
     replies: list[BaseModel | str]
     model: str = "scripted"
@@ -26,7 +27,7 @@ class ScriptedModels:
     def structured(self, node: str, schema: type[BaseModel], *, think: bool) -> StructuredModel:
         async def answer(messages: list[BaseMessage]) -> dict[str, Any]:
             self.calls.append(list(messages))
-            reply = self.replies.pop(0)
+            reply = self._next_reply(schema)
             text = reply if isinstance(reply, str) else reply.model_dump_json()
             input_tokens, output_tokens = self.tokens_per_reply
             raw = AIMessage(
@@ -47,6 +48,12 @@ class ScriptedModels:
                 return {"raw": raw, "parsed": None, "parsing_error": error}
 
         return RunnableLambda(answer)
+
+    def _next_reply(self, schema: type[BaseModel]) -> BaseModel | str:
+        for i, reply in enumerate(self.replies):
+            if isinstance(reply, str | schema):
+                return self.replies.pop(i)
+        raise AssertionError(f"No scripted reply left for {schema.__name__}")
 
     async def unload(self) -> None:
         self.unloaded += 1

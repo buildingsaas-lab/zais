@@ -1,12 +1,14 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from api.db.models import JobKind, Topic
+from api.db.models import Fact, JobKind, Topic, TopicSource, Verdict, Video
 from api.deps import RedisClient, Session
 from api.jobs import latest_job, start_job
+from api.schemas.research import ResearchSummary
 from api.schemas.topics import TopicCreate, TopicDetail, TopicSummary
 
 router = APIRouter(prefix="/topics", tags=["topics"])
@@ -14,8 +16,12 @@ router = APIRouter(prefix="/topics", tags=["topics"])
 
 @router.get("")
 async def list_topics(session: Session) -> list[TopicSummary]:
-    topics = await session.scalars(select(Topic).order_by(Topic.created_at.desc()))
-    return [TopicSummary.model_validate(topic) for topic in topics]
+    video_count = select(func.count()).where(Video.topic_id == Topic.id).scalar_subquery()
+    rows = await session.execute(select(Topic, video_count).order_by(Topic.created_at.desc()))
+    return [
+        TopicSummary.model_validate(topic).model_copy(update={"video_count": count})
+        for topic, count in rows
+    ]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -46,5 +52,21 @@ async def get_topic(topic_id: uuid.UUID, session: Session) -> TopicDetail:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Topic not found")
     analysis = await latest_job(session, topic.id, JobKind.ANALYZE_TOPIC)
     return TopicDetail.model_validate(topic).model_copy(
-        update={"analysis_job_id": analysis.id if analysis else None}
+        update={
+            "analysis_job_id": analysis.id if analysis else None,
+            "research": await research_summary(session, topic.id),
+        }
     )
+
+
+async def research_summary(session: AsyncSession, topic_id: uuid.UUID) -> ResearchSummary:
+    flagged = Fact.verdict != Verdict.SUPPORTED
+    facts, flagged_facts = (
+        await session.execute(
+            select(func.count(), func.count().filter(flagged)).where(Fact.topic_id == topic_id)
+        )
+    ).one()
+    sources = await session.scalar(
+        select(func.count()).select_from(TopicSource).where(TopicSource.topic_id == topic_id)
+    )
+    return ResearchSummary(facts=facts, sources=sources or 0, flagged=flagged_facts)

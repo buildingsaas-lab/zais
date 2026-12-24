@@ -41,7 +41,9 @@ async function AllTopicsTree() {
     id: topic.id,
     title: topic.title,
     href: `/topics/${topic.id}`,
+    // Listed once videos have their own pages (M6); until then, only counted.
     videos: [],
+    videoCount: topic.video_count,
   }));
   return <TopicTree topics={[...yours, ...sampleNavTopics()]} />;
 }

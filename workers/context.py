@@ -11,6 +11,7 @@ from api.db.base import utc_now
 from api.db.models import Job
 from api.schemas.jobs import JobEvent, ProgressEvent, UsageEvent
 from graph.llm import Models
+from research.researcher import Research
 from workers import events
 from workers.budget import Usage
 
@@ -23,6 +24,7 @@ class Services:
 
     checkpointer: BaseCheckpointSaver[str]
     models: Models
+    research: Research
 
 
 class Cancelled(Exception):

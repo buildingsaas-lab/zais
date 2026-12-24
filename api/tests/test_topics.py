@@ -35,6 +35,7 @@ def test_list_topics_newest_first(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert [topic["title"] for topic in response.json()] == ["Second", "First"]
+    assert [topic["video_count"] for topic in response.json()] == [0, 0]
 
 
 def test_get_topic_includes_videos_in_episode_order(
@@ -62,3 +63,70 @@ def test_get_unknown_topic_is_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Topic not found"}
+
+
+def add_research(db: psycopg.Connection, topic_id: str) -> str:
+    """Two facts from one source: one supported, one disputed. Returns the source id."""
+    (source_id,) = (
+        db.execute(
+            "INSERT INTO sources (url, kind, title, content_hash) "
+            "VALUES ('https://docs.test/a', 'docs', 'Docs A', 'h') RETURNING id"
+        ).fetchone()
+        or ()
+    )
+    db.execute("INSERT INTO topic_sources VALUES (%s, %s)", (topic_id, source_id))
+    db.execute(
+        "INSERT INTO facts (topic_id, position, kind, question, claim, source_id, verdict, "
+        "verdict_reason) VALUES "
+        "(%s, 1, 'docs', 'Q', 'Claim one', %s, 'supported', 'Stated'), "
+        "(%s, 2, 'docs', 'Q', 'Claim two', %s, 'disputed', 'Contradicted')",
+        (topic_id, source_id, topic_id, source_id),
+    )
+    db.execute("UPDATE topics SET fact_check_note = 'Round 2 (last)' WHERE id = %s", (topic_id,))
+    return str(source_id)
+
+
+def test_topic_detail_counts_its_research(client: TestClient, db: psycopg.Connection) -> None:
+    topic_id = client.post("/topics", json={"title": "Transformers"}).json()["id"]
+    add_research(db, topic_id)
+
+    topic = client.get(f"/topics/{topic_id}").json()
+
+    assert topic["research"] == {"facts": 2, "sources": 1, "flagged": 1}
+    assert topic["fact_check_note"] == "Round 2 (last)"
+
+
+def test_research_pack_lists_sources_and_checked_facts(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    topic_id = client.post("/topics", json={"title": "Transformers"}).json()["id"]
+    source_id = add_research(db, topic_id)
+
+    response = client.get(f"/topics/{topic_id}/research")
+
+    assert response.status_code == 200
+    pack = response.json()
+    assert [(s["id"], s["kind"], s["url"]) for s in pack["sources"]] == [
+        (source_id, "docs", "https://docs.test/a")
+    ]
+    assert [(f["claim"], f["verdict"], f["source_id"]) for f in pack["facts"]] == [
+        ("Claim one", "supported", source_id),
+        ("Claim two", "disputed", source_id),
+    ]
+    assert client.get(f"/topics/{uuid.uuid4()}/research").status_code == 404
+
+
+def test_planned_videos_carry_their_outcomes_and_outline(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    topic_id = client.post("/topics", json={"title": "Transformers"}).json()["id"]
+    db.execute(
+        "INSERT INTO videos (topic_id, episode, title, status, plan) VALUES "
+        """(%s, 1, 'Tokens', 'not_started', '{"outcomes": ["Tokenise"], "outline": ["Intro"]}')""",
+        (topic_id,),
+    )
+
+    (video,) = client.get(f"/topics/{topic_id}").json()["videos"]
+
+    assert video["plan"] == {"outcomes": ["Tokenise"], "outline": ["Intro"]}
+    assert client.get("/topics").json()[0]["video_count"] == 1

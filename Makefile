@@ -6,10 +6,10 @@ install:
 	uv sync
 	pnpm install
 
-# Postgres + pgvector (:5434), Redis (:6379), RustFS S3 (:9000, console :9001).
+# Postgres + pgvector (:5434), Redis (:6379), RustFS S3 (:9000, console :9001), SearXNG (:8888).
 infra:
 	@test -f infra/.env || cp infra/.env.example infra/.env
-	$(COMPOSE) up -d --wait postgres redis rustfs
+	$(COMPOSE) up -d --wait postgres redis rustfs searxng
 	$(COMPOSE) run --rm create-bucket
 
 infra-down:

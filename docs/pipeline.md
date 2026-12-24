@@ -40,28 +40,39 @@ inside a node.
 
 | | |
 |---|---|
-| In | `Topic`, the `TopicDecision` from analyze (one or more research questions) |
-| Out | `ResearchPack` (owned by the topic, shared by all its videos) |
-| Schemas | `SearchResult`, `Source`, `ResearchNote`, `ResearchPack` |
-| Runs | node `research_worker` ×N via `Send`, then `merge_research` |
-| Cache | `Source` keyed by normalised URL; page fetches are reused across topics |
+| In | `TopicInput`, the `TopicAssessment` summary |
+| Out | `facts: list[ResearchFact]` in graph state; `sources`, `topic_sources`, `facts` rows (owned by the topic, shared by all its videos) |
+| Schemas | `ResearchQuestion`, `ResearchPlan`, `ExtractedFacts`, `ResearchFact` |
+| Runs | `plan_research` (≤ 1 question per kind: web, docs, github, paper) → `research_worker` ×N via `Send` |
+| Cache | `Source` keyed by normalised URL; a page found again (any topic) is reused, not fetched again |
 
 - `research/search.py`: `SearchProvider` protocol, `async search(query, k) -> list[SearchResult]`.
-  - The first real backend is picked in M5 (SearXNG self-hosted, or Tavily).
-  - `FakeSearch` returns fixtures for unit tests (no network).
-- `research/fetch.py`: fetch → readable text → chunk → embed → `Source` rows (pgvector).
-- Also `research/github.py` and `research/papers.py`, with the same tool shape.
-- Each worker returns `ResearchNote`s, and every note carries the `source_id`s it is based on.
+  - Backend: SearXNG, self-hosted in Docker Compose (`SEARXNG_URL`). `FakeSearch` for tests.
+- `research/fetch.py`: fetch (public hosts only, 4 MB cap) → readable text (trafilatura).
+- `research/github.py` (repos read through their READMEs), `research/papers.py` (arXiv abstracts).
+- `research/store.py`: chunk (~1500 chars) → embed (`MODEL_EMBED`, 1024 dims) → `sources` +
+  `source_chunks` (pgvector, HNSW cosine); `passages(source_ids, query, k)` finds the chunks behind a claim.
+- Each worker quotes its best passages as `[S1]`, `[S2]`… and the LLM names the `[S#]` for every fact;
+  the worker maps it back to a `source_id`. A fact citing no source (0) has `source_id = None`.
 
 ## 2. Fact check
 
 | | |
 |---|---|
-| In | `ResearchPack` |
-| Out | `FactCheckReport` (claims marked supported / disputed / unsourced) |
-| Cap | 2 rounds; records `stop_reason` |
+| In | `facts` |
+| Out | `checks: list[FactCheck]` (supported / disputed / unsourced, one per fact), `fact_check_note` |
+| Cap | 2 rounds; `fact_check_note` records why it stopped |
 
-Claims without a source are flagged and never stated as fact.
+- Round 1 (`fact_check`): each fact judged only by its own source's passages, about 5 facts per LLM call.
+- Round 2 (`recheck_flagged`, only if something is flagged): a fresh web search for each flagged claim,
+  then one more check against the best passage found. Then it stops, whatever the result.
+- Claims without a source are flagged and never stated as fact.
+
+## 2b. Episode plan
+
+`plan_episodes` turns the decision and the *supported* facts into exactly `decision.videos` videos
+(title, 1–5 outcomes, 3–10 outline headings); a wrong count is retried. The worker creates the topic's
+videos from it, unless the topic already has videos. Approving the plan comes with M6's review step.
 
 ## 3. Script + human review
 

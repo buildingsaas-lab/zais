@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.db.models import TopicFormat
+from api.schemas.research import ResearchSummary
 from api.status import Status
 from graph.schemas import TopicDecision
 
@@ -21,6 +22,13 @@ class TopicCreate(BaseModel):
     budget_usd: float | None = Field(default=None, gt=0, le=100)
 
 
+class VideoPlan(BaseModel):
+    """What the episode plan says a video covers."""
+
+    outcomes: list[str]
+    outline: list[str]
+
+
 class VideoSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,6 +36,8 @@ class VideoSummary(BaseModel):
     episode: int
     title: str
     status: Status
+    # From the topic's episode plan; None for a video added by hand.
+    plan: VideoPlan | None
 
 
 class TopicSummary(BaseModel):
@@ -43,6 +53,8 @@ class TopicSummary(BaseModel):
     format: TopicFormat | None
     created_at: datetime
     updated_at: datetime
+    # How many videos the topic has (the episode plan adds them).
+    video_count: int = 0
 
 
 class TopicDetail(TopicSummary):
@@ -52,5 +64,8 @@ class TopicDetail(TopicSummary):
 
     videos: list[VideoSummary]
     decision: TopicDecision | None
+    research: ResearchSummary = ResearchSummary(facts=0, sources=0, flagged=0)
+    # Why the fact check stopped; None until the research has run.
+    fact_check_note: str | None
     # The topic's latest analysis job, for the Analyzing screen.
     analysis_job_id: uuid.UUID | None = None

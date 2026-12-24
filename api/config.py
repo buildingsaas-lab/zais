@@ -16,7 +16,16 @@ class Settings(BaseSettings):
 
     # Models, per graph node, as `provider:model` (see graph/llm.py).
     model_analyze: str = "ollama:qwen3:8b"
+    model_research: str = "ollama:qwen3:8b"
+    model_fact_check: str = "ollama:qwen3:8b"
+    model_plan: str = "ollama:qwen3:8b"
+    # Embeds research sources (and, from M7.5, library assets). Its size fixes the vector columns.
+    model_embed: str = "ollama:qwen3-embedding:0.6b"
     ollama_url: str = "http://localhost:11434"
+
+    # Research (M5): web search through the local SearXNG; a GitHub token only raises rate limits.
+    searxng_url: str = "http://localhost:8888"
+    github_token: str = ""
 
     # LangSmith tracing: on when a key is set.
     langsmith_api_key: str = ""

@@ -17,6 +17,10 @@ TABLES = {
     "jobs",
     "library_assets",
     "asset_usages",
+    "sources",
+    "source_chunks",
+    "topic_sources",
+    "facts",
 }
 
 

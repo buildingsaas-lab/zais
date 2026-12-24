@@ -29,7 +29,14 @@ export type NavVideo = {
   /** `/topics/{topicId}/videos/{videoId}`: every stage page of the video starts with it. */
   basePath: string;
 };
-export type NavTopic = { id: string; title: string; href: string; videos: NavVideo[] };
+export type NavTopic = {
+  id: string;
+  title: string;
+  href: string;
+  videos: NavVideo[];
+  /** When the videos can't be listed yet (they have no pages): just how many there are. */
+  videoCount?: number;
+};
 export type NavLink = { label: string; href: string };
 
 // The current path is request data: each list is prerendered with nothing active (the Suspense
@@ -130,7 +137,7 @@ function TopicTreeItem({ topic, pathname }: { topic: NavTopic; pathname: string 
               <span className="min-w-0 flex-1 truncate">{topic.title}</span>
               <span className="text-xs font-normal text-muted-foreground">
                 <span className="sr-only">Videos: </span>
-                {topic.videos.length}
+                {topic.videoCount ?? topic.videos.length}
               </span>
             </Link>
           </SidebarMenuButton>
