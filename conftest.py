@@ -1,20 +1,25 @@
-"""Fixtures for tests that need Postgres (marked `db`).
+"""Fixtures shared by every test folder.
 
-They run against the compose Postgres (`make infra`), in throwaway databases built from the
-migrations. When Postgres isn't running, those tests are skipped with the reason.
+Tests marked `db` or `redis` run against the compose services (`make infra`): Postgres in
+throwaway databases built from the migrations, Redis in a spare database that is emptied after
+each test. When a service isn't running, its tests are skipped with the reason.
 """
 
 from collections.abc import Iterator
+from urllib.parse import urlsplit
 
 import psycopg
 import pytest
+import redis
 from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import make_url
 
-from api.config import Settings
+from api.config import Settings, get_settings
 from api.main import create_app
 from api.tests.database import alembic_config, libpq_url, recreate_database
+
+TEST_REDIS_DB = 15
 
 
 @pytest.fixture(scope="session")
@@ -39,8 +44,30 @@ def db(database_url: str) -> Iterator[psycopg.Connection]:
 
 
 @pytest.fixture
-def client(database_url: str, db: psycopg.Connection) -> Iterator[TestClient]:
-    """The API wired to the test database."""
-    app = create_app(Settings(database_url=database_url))
+def redis_url() -> Iterator[str]:
+    """A spare Redis database, emptied after the test."""
+    test_url = urlsplit(get_settings().redis_url)._replace(path=f"/{TEST_REDIS_DB}").geturl()
+    client = redis.Redis.from_url(test_url, socket_connect_timeout=2)
+    try:
+        client.ping()
+    except redis.ConnectionError:
+        pytest.skip(f"Redis not reachable at {test_url}; run `make infra`")
+    yield test_url
+    client.flushdb()
+    client.close()
+
+
+@pytest.fixture
+def sync_redis(redis_url: str) -> Iterator[redis.Redis]:
+    """A plain Redis client on the test database, for checking what a test left behind."""
+    client = redis.Redis.from_url(redis_url, decode_responses=True)
+    yield client
+    client.close()
+
+
+@pytest.fixture
+def client(database_url: str, db: psycopg.Connection, redis_url: str) -> Iterator[TestClient]:
+    """The API wired to the test database and test Redis."""
+    app = create_app(Settings(database_url=database_url, redis_url=redis_url))
     with TestClient(app) as test_client:
         yield test_client

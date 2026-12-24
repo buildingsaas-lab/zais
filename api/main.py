@@ -8,7 +8,8 @@ from pydantic import BaseModel
 
 from api.config import Settings, get_settings
 from api.db.session import make_engine, make_sessionmaker
-from api.routers import topics
+from api.routers import jobs, topics
+from workers.queue import connect_redis
 
 
 class HealthResponse(BaseModel):
@@ -21,8 +22,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = make_engine(settings.database_url)
+        app.state.settings = settings
         app.state.sessionmaker = make_sessionmaker(engine)
+        app.state.redis = connect_redis(settings.redis_url)
         yield
+        await app.state.redis.aclose()
         await engine.dispose()
 
     app = FastAPI(title="Zais API", lifespan=lifespan)
@@ -38,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return HealthResponse(status="ok")
 
     app.include_router(topics.router)
+    app.include_router(jobs.router)
     return app
 
 

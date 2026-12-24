@@ -8,6 +8,7 @@ dependencies = [
     "fastapi[standard]",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings",
+    "redis>=8.2.1",
     "sqlalchemy[asyncio]>=2.1.10",
 ]
 
@@ -31,8 +32,11 @@ extend-exclude = ["web"]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests"]
-markers = ["db: needs the compose Postgres (`make infra`); skipped when it isn't running"]
+testpaths = ["api/tests", "workers/tests"]
+markers = [
+    "db: needs the compose Postgres (`make infra`); skipped when it isn't running",
+    "redis: needs the compose Redis (`make infra`); skipped when it isn't running",
+]
 
 [tool.alembic]
 # Migrations: `make migrate` (upgrade to head), `make migration m="what changed"` (autogenerate).
@@ -55,5 +59,5 @@ options = "format REVISION_SCRIPT_FILENAME"
 
 [tool.mypy]
 strict = true
-files = ["api"]
+files = ["api", "workers"]
 plugins = ["pydantic.mypy"]

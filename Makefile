@@ -1,4 +1,4 @@
-.PHONY: install infra infra-down migrate migration api web api-types test lint
+.PHONY: install infra infra-down migrate migration api worker web api-types test lint
 
 COMPOSE = docker compose -f infra/docker-compose.yml --env-file infra/.env
 
@@ -24,6 +24,10 @@ migration:
 
 api:
 	uv run fastapi dev api/main.py
+
+# Runs queued jobs (topic analysis, renders). Start one per machine, next to `make api`.
+worker:
+	uv run python -m workers.worker
 
 web:
 	pnpm --dir web dev
