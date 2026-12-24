@@ -150,6 +150,23 @@ Goal: catch regressions when prompts or models change.
 
 Done when: `uv run python -m evals.run_evals` produces a scored report and runs before prompt or model merges.
 
+## M11 — Trend discovery
+
+Goal: Studio suggests topics worth making, so I'm not always starting from a blank topic box.
+Runs after v1 is working end to end; promote it into v1 scope in `CLAUDE.md` when started.
+
+- [ ] Niche profile — my channel's subjects, audience and topics to avoid (in config, editable in Settings)
+- [ ] Trend sources behind one `TrendSource` interface — Google Trends, YouTube search suggestions + trending,
+      Hacker News, Reddit, GitHub trending, arXiv; a fake source for tests
+- [ ] Scheduled trend scan job (worker, daily) — collect, dedupe, cluster into candidate topics
+- [ ] Trend scoring (structured output) — momentum, fit to my niche, YouTube competition, evergreen vs spike,
+      and whether there are enough good sources to research it; scores and reasons stored
+- [ ] Skip candidates that match an existing topic (pgvector similarity)
+- [ ] `/trends` screen — ranked candidate list with scores and sources, Dismiss, "Make topic" → creates the topic
+      and starts analysis (**needs design**)
+
+Done when: the daily scan produces a ranked list for my niche, and "Make topic" on a candidate starts the normal pipeline.
+
 ---
 
 ## Out of scope for v1
