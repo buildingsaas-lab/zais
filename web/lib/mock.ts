@@ -13,7 +13,7 @@ export const STAGES = [
 
 export type Stage = (typeof STAGES)[number]["key"];
 
-export type MockVideo = VideoSummary & {
+export type MockVideo = Omit<VideoSummary, "plan"> & {
   stages: Record<Stage, Status>;
   /** Runtime of the finished video, e.g. "18 min". */
   runtime?: string;
@@ -57,7 +57,14 @@ export type MockScene = {
 
 export type MockTopic = Omit<
   TopicDetail,
-  "videos" | "analysis_job_id" | "decision" | "format" | "target_minutes"
+  | "videos"
+  | "analysis_job_id"
+  | "decision"
+  | "format"
+  | "target_minutes"
+  | "research"
+  | "fact_check_note"
+  | "video_count"
 > & {
   format: TopicFormat;
   /** Shown as-is until the API supplies it; avoids clock reads during prerender. */

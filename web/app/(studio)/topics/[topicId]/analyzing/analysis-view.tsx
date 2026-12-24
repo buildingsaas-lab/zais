@@ -35,7 +35,7 @@ function headline(
   }
   if (job.status === "running") return { status: "running", text: `Analyzing · ${took} elapsed` };
   if (job.stopReason === "over_budget") return { status: "needs_you", text: "Paused · over budget" };
-  if (job.status === "done") return { status: "done", text: `Topic analyzed · took ${took}` };
+  if (job.status === "done") return { status: "done", text: `Episode plan ready · took ${took}` };
   if (job.stopReason === "cancelled") return { status: "failed", text: "Cancelled" };
   return { status: "failed", text: `Failed · ${job.message ?? "unknown error"}` };
 }
@@ -76,7 +76,7 @@ export function AnalysisView({
             </p>
             <h1 className="mt-1.5 text-[28px] font-semibold tracking-tight">{topicTitle}</h1>
             <p className="mt-1 text-muted-foreground">
-              You can leave this page. The decision is saved on the topic.
+              You can leave this page. The decision, research and episode plan are saved on the topic.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

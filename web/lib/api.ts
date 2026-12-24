@@ -19,6 +19,10 @@ export type TopicCreate = Schemas["TopicCreate"];
 export type TopicSummary = Schemas["TopicSummary"];
 export type TopicDetail = Schemas["TopicDetail"];
 export type VideoSummary = Schemas["VideoSummary"];
+export type ResearchPack = Schemas["ResearchPack"];
+export type ResearchFact = Schemas["ResearchFact"];
+export type ResearchSource = Schemas["ResearchSource"];
+export type Verdict = Schemas["Verdict"];
 export type TopicFormat = Schemas["TopicFormat"];
 /** The single-video-or-series call and the scored rubric behind it. */
 export type TopicDecision = Schemas["TopicDecision"];
@@ -58,6 +62,15 @@ export function listTopics(): Promise<Loaded<TopicSummary[]>> {
 export function getTopic(topicId: string): Promise<Loaded<TopicDetail>> {
   return load(() =>
     api.GET("/topics/{topic_id}", { params: { path: { topic_id: topicId } }, cache: "no-store" })
+  );
+}
+
+export function getResearch(topicId: string): Promise<Loaded<ResearchPack>> {
+  return load(() =>
+    api.GET("/topics/{topic_id}/research", {
+      params: { path: { topic_id: topicId } },
+      cache: "no-store",
+    })
   );
 }
 

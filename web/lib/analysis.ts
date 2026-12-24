@@ -6,7 +6,7 @@ import type { JobEvent, JobEventRecord, Status } from "@/lib/api";
 
 export const ANALYSIS_STEPS = [
   { key: "analyze", title: "Topic analysis", description: "Scope, depth and prerequisites scored" },
-  { key: "research", title: "Research", description: "Four workers searching in parallel" },
+  { key: "research", title: "Research", description: "Up to four workers in parallel: web, docs, GitHub, papers" },
   {
     key: "fact_check",
     title: "Fact check",
@@ -15,7 +15,7 @@ export const ANALYSIS_STEPS = [
   {
     key: "plan",
     title: "Episode plan",
-    description: "Outcomes and outline for each video, then it waits for your OK",
+    description: "Title, outcomes and outline for each video",
   },
 ] as const;
 
