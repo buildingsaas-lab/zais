@@ -8,7 +8,16 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from api.db.models import EMBEDDING_SIZE, Fact, Job, JobKind, Topic, TopicSource, Video
+from api.db.models import (
+    EMBEDDING_SIZE,
+    Fact,
+    Job,
+    JobKind,
+    Topic,
+    TopicSource,
+    Video,
+    VoiceProvider,
+)
 from api.jobs import resume_job, start_job
 from api.schemas.jobs import (
     DecisionEvent,
@@ -24,9 +33,11 @@ from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import SERIES, episode_plan, extracted, research_plan, verdicts
 from research.store import SourceStore
 from research.tests.fakes import FakeResearch, WordEmbeddings
+from voice.tests.fakes import FakeVoice
 from workers import events, runner
 from workers.context import JobContext, Services
 from workers.queue import connect_redis
+from workers.tests.fakes import MemoryStore
 
 pytestmark = [pytest.mark.db, pytest.mark.redis, pytest.mark.anyio]
 
@@ -64,7 +75,15 @@ async def services(
 ) -> AsyncIterator[Services]:
     store = SourceStore(sessionmaker, WordEmbeddings(EMBEDDING_SIZE))
     async with open_checkpointer(database_url) as checkpointer:
-        yield Services(checkpointer=checkpointer, models=models, research=FakeResearch(store=store))
+        voice = FakeVoice()
+        yield Services(
+            checkpointer=checkpointer,
+            models=models,
+            research=FakeResearch(store=store),
+            media=MemoryStore(),
+            voices={VoiceProvider.KOKORO: voice},
+            transcriber=voice,
+        )
 
 
 async def no_wait(_seconds: float) -> None:

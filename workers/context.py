@@ -1,17 +1,22 @@
 """What a job handler gets: a way to send events, wait, and record each finished step."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.config import get_settings
 from api.db.base import utc_now
-from api.db.models import Job
+from api.db.models import Job, JobKind, VoiceProvider
+from api.jobs import start_job
 from api.schemas.jobs import JobEvent, ProgressEvent, UsageEvent
+from api.storage import MediaStore
 from graph.llm import Models
 from research.researcher import Research
+from voice.transcribe import Transcriber
+from voice.tts import TTSProvider
 from workers import events
 from workers.budget import Usage
 
@@ -25,6 +30,10 @@ class Services:
     checkpointer: BaseCheckpointSaver[str]
     models: Models
     research: Research
+    media: MediaStore
+    # Voiceover: a speech engine per provider, and the transcriber that times every clip.
+    voices: Mapping[VoiceProvider, TTSProvider]
+    transcriber: Transcriber
 
 
 class Cancelled(Exception):
@@ -59,6 +68,14 @@ class JobContext:
         for event in job_events:
             stamped = event.model_copy(update={"at": utc_now()})
             await events.publish(self._redis, self.job.id, stamped)
+
+    async def start_next(self, kind: JobKind) -> None:
+        """Queue the job that follows this one, for the same topic and video."""
+        budget = get_settings().job_budget_usd
+        job = self.job
+        await start_job(
+            self.session, self._redis, kind, budget, topic_id=job.topic_id, video_id=job.video_id
+        )
 
     async def wait(self, seconds: float) -> None:
         await self._pause(seconds)

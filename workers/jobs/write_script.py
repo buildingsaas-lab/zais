@@ -1,5 +1,6 @@
 """Writing a video's script: runs the script graph (graph/script_graph.py) until it waits for
-review, saves the scenes, and pauses the job. The reviewer's answer queues the job again.
+review, saves the scenes, and pauses the job. The reviewer's answer queues the job again; once
+approved, the voiceover job is queued.
 
 The graph's checkpoint `thread_id` is the job id, so the answer resumes the same graph.
 """
@@ -12,9 +13,11 @@ from langgraph.types import Command, StateSnapshot
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Fact, Scene, SceneVisual, Topic, Verdict, Video
+from api.db.models import Fact, JobKind, Scene, SceneVisual, Topic, Verdict, Video
+from api.jobs import latest_video_job
 from api.schemas.jobs import job_event_adapter
 from api.status import Status
+from api.voiceover import is_busy
 from graph.schemas import ReviewDecision, SceneClaim, ScriptFact, ScriptScene, VideoInput
 from graph.script_graph import ScriptGraph, build_script_graph
 from graph.state import ScriptContext, ScriptState
@@ -62,6 +65,8 @@ async def write_script(ctx: JobContext) -> None:
         await ctx.session.commit()
         raise NeedsReview
     await _approve(ctx.session, video)
+    if not is_busy(await latest_video_job(ctx.session, video.id, JobKind.VOICEOVER)):
+        await ctx.start_next(JobKind.VOICEOVER)  # approved: the voiceover comes next
 
 
 def _waiting_for_review(state: StateSnapshot) -> bool:
