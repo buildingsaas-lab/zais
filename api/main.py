@@ -13,7 +13,7 @@ class HealthResponse(BaseModel):
 
 settings = get_settings()
 
-app = FastAPI(title="Studio API")
+app = FastAPI(title="Zais API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.web_origin],

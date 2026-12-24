@@ -6,7 +6,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Studio",
+  title: "Zais",
   description: "Turn a topic into a researched, fact-checked video plus repurposed posts.",
 };
 

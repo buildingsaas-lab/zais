@@ -1,4 +1,4 @@
-# Studio roadmap
+# Zais roadmap
 
 Everything planned for v1, in build order. Scope comes from `CLAUDE.md`; screens and routes come from
 `design/DESIGN_HANDOFF.md`. Tick a box when the feature is merged with tests, lint and types passing.
@@ -22,10 +22,10 @@ Done when: `make lint && make test` pass and the home page shows "API is up".
 Goal: real storage and one shared vocabulary between API and web.
 
 - [ ] Docker Compose — Postgres + pgvector, Redis, MinIO; `infra/.env.example`
-- [ ] DB schema + migrations — topics, videos, scenes, clips, renders, assets, jobs
+- [ ] DB schema + migrations — topics, videos, scenes, clips, renders, assets, jobs, `library_assets`, `asset_usages`
 - [ ] Shared `Status` enum — `done`, `needs_you`, `running`, `not_started`, `failed`, used by API and web
 - [ ] Typed API — Pydantic in/out; web client types generated from OpenAPI into `web/lib/api.ts`
-- [ ] mypy strict on `api/` (and `graph/` once it exists)
+- [ ] mypy strict on `api/` (and `graph/`, `library/` once they exist)
 
 Done when: `docker compose up` gives a working DB, and the web client types regenerate from the API.
 
@@ -33,7 +33,7 @@ Done when: `docker compose up` gives a working DB, and the web client types rege
 
 Goal: every screen in `design/screens` rebuilt in Next.js using typed data from `web/lib/mock.ts`.
 
-- [ ] Studio layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
+- [ ] App layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
 - [ ] `/topics` — all-topics grid + new-topic form
 - [ ] `/topics/[topicId]` — videos with 4-stage progress, shared research pack, "why a series" signals
 - [ ] `/topics/[topicId]/analyzing` — live progress view (mocked stream)
@@ -72,7 +72,9 @@ Done when: creating a topic in the UI runs the analyzer and shows the decision w
 
 Goal: a sourced research pack shared by all the topic's videos.
 
-- [ ] Research tools — web search/fetch, GitHub, papers (`research/`)
+- [ ] `SearchProvider` interface (plain async fn, wrapped as a LangChain tool) + `FakeSearch` for tests
+- [ ] First search backend — pick SearXNG (self-hosted) or Tavily
+- [ ] Research tools — fetch/extract, GitHub, papers (`research/`)
 - [ ] Source store with pgvector
 - [ ] Parallel research workers via `Send` → topic research pack
 - [ ] Fact-check loop — max 2 rounds, records why it stopped; claims without a source are flagged, never stated as fact
@@ -95,20 +97,35 @@ Done when: a script pauses for review, edits are saved, and Approve resumes the 
 Goal: narration audio per scene, with word timings.
 
 - [ ] `TTSProvider` interface — `KokoroTTS` (default, local CPU) and `QwenCloneTTS` (final renders)
-- [ ] Word timestamps per clip (`voice/timestamps.py`)
+- [ ] Word timings via alignment to the script (`voice/timestamps.py`) — Kokoro native timings, faster-whisper fallback
 - [ ] WAV cache keyed by hash(narration + voice + speed)
 - [ ] "Regenerate changed" redoes only stale clips
 
 Done when: every scene has a playable clip with word timings, and unchanged scenes are never re-synthesised.
+
+## M7.5 — Media Library
+
+Goal: my own sound effects, memes and video clips, searchable in plain language. Design: `docs/pipeline.md`.
+
+- [ ] Library screen design — `design/screens/Library.dc.html` (**needs design** before any UI work)
+- [ ] Upload — presigned MinIO upload; title, what it is, when to use it, tags, trim, license note
+- [ ] Ingest job — ffprobe, preview, dedupe by file hash
+- [ ] Auto-describe — vision model on keyframes (meme, video), Whisper transcript (video), cached by file hash
+- [ ] Embeddings (`MODEL_EMBED`) + full-text; hybrid `search_library` with filters and rank fusion
+- [ ] `/library` screen — grid, upload form, edit description, status, "used in"
+
+Done when: an uploaded SFX is found by a query like "whoosh for a scene change", and a meme by "surprised reaction".
 
 ## M8 — Render
 
 Goal: a finished video file that passes an automated visual check.
 
 - [ ] `Renderer` interface + HyperFrames backend + scene templates (`render/`)
+- [ ] `plan_visuals` node — template + `MediaCue`s per scene via the `search_library` tool; cues anchored to word index
+- [ ] Compose — cued library assets copied into the HyperFrames project as timed audio/image/video clips; `asset_usages` recorded
 - [ ] Render worker; LLM unloaded (`keep_alive=0`) before rendering; no LLM, TTS and render running at the same time
 - [ ] Render cache keyed by hash(composition)
-- [ ] Render critic loop — vision model checks frames, fixes, re-renders (max 3 tries, reason logged)
+- [ ] Render critic loop — vision model checks frames, fixes or swaps media cues, re-renders (max 3 tries, reason logged)
 - [ ] Remotion backend behind the same interface
 
 Done when: an approved script with voiceover renders to MP4 and the critic log appears in the UI.
@@ -132,6 +149,23 @@ Goal: catch regressions when prompts or models change.
 - [ ] Tool-calling and structured-output checks whenever the model or Ollama version changes
 
 Done when: `uv run python -m evals.run_evals` produces a scored report and runs before prompt or model merges.
+
+## M11 — Trend discovery
+
+Goal: Zais suggests topics worth making, so I'm not always starting from a blank topic box.
+Runs after v1 is working end to end; promote it into v1 scope in `CLAUDE.md` when started.
+
+- [ ] Niche profile — my channel's subjects, audience and topics to avoid (in config, editable in Settings)
+- [ ] Trend sources behind one `TrendSource` interface — Google Trends, YouTube search suggestions + trending,
+      Hacker News, Reddit, GitHub trending, arXiv; a fake source for tests
+- [ ] Scheduled trend scan job (worker, daily) — collect, dedupe, cluster into candidate topics
+- [ ] Trend scoring (structured output) — momentum, fit to my niche, YouTube competition, evergreen vs spike,
+      and whether there are enough good sources to research it; scores and reasons stored
+- [ ] Skip candidates that match an existing topic (pgvector similarity)
+- [ ] `/trends` screen — ranked candidate list with scores and sources, Dismiss, "Make topic" → creates the topic
+      and starts analysis (**needs design**)
+
+Done when: the daily scan produces a ranked list for my niche, and "Make topic" on a candidate starts the normal pipeline.
 
 ---
 

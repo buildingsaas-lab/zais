@@ -1,6 +1,6 @@
-# CLAUDE.md — Studio (AI Content Studio)
+# CLAUDE.md — Zais (AI content studio)
 
-Studio turns a topic into a researched, fact-checked YouTube video plus repurposed posts.
+Zais turns a topic into a researched, fact-checked YouTube video plus repurposed posts.
 It is also the build for the "Building SaaS" LangChain/LangGraph series, so code should be
 clean enough to show on camera: small files, clear names, no clever tricks.
 
@@ -11,7 +11,8 @@ In scope:
 - Research (parallel workers) → fact check → script per video, in my voice
 - Human review of every script before anything renders (LangGraph `interrupt()`)
 - Voiceover per scene with word timestamps (Kokoro default, Qwen voice clone optional)
-- Visuals + render with HyperFrames (Remotion as a second backend behind the same interface)
+- Media library: upload my SFX, memes and video clips with what they are and when to use them; auto-described, embedded, searchable
+- Visuals + render with HyperFrames, using media from the library (Remotion as a second backend behind the same interface)
 - Render critic loop (vision model checks frames, fixes, re-renders, max 3 tries)
 - Repurposing: 9:16 shorts, X thread, LinkedIn, newsletter, blog, YouTube metadata
 
@@ -38,17 +39,19 @@ research pack; each video owns its scenes, audio clips, renders and repurposed a
 web/          Next.js app (routes below), components/ui = shadcn, lib/api.ts = typed client
 api/          FastAPI: routers/ (topics, videos, jobs, assets), sse.py, deps.py
 graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py, nodes/ (one file per node), prompts/
-research/     search/fetch/github/papers tools, source store
+research/     search.py (SearchProvider), fetch/github/papers tools, source store
+library/      ingest.py, describe.py, search.py (search_library) for the media library
 voice/        tts.py (TTSProvider, KokoroTTS, QwenCloneTTS), timestamps.py, style_guide.md
 render/       renderer.py (interface), hyperframes_backend.py, remotion_backend.py, templates/
 repurpose/    shorts.py, platforms.py (limits per platform)
 workers/      queue.py, render_worker.py, tts_worker.py
 evals/        datasets/, judges.py, run_evals.py
+docs/         pipeline.md (end-to-end design of every stage)
 design/       DESIGN_HANDOFF.md + screens/*.dc.html (visual source of truth for the UI)
 infra/        docker-compose.yml, Dockerfiles, .env.example
 ```
 
-Web routes: `/topics`, `/topics/[topicId]/analyzing`, `/topics/[topicId]`,
+Web routes: `/topics`, `/library`, `/topics/[topicId]/analyzing`, `/topics/[topicId]`,
 `/topics/[topicId]/videos/[videoId]/{script,voice,render,repurpose}`.
 
 ## Commands
@@ -97,7 +100,8 @@ Not set up yet (add when the package exists):
 
 ### Jobs, media and APIs
 - Long work runs in workers, never inside a request. API returns a job id; progress goes over SSE.
-- Make steps idempotent: cache WAVs by hash(narration + voice + speed), renders by hash(composition).
+- Make steps idempotent: cache WAVs by hash(narration + voice + speed), renders by hash(composition), library descriptions by file hash.
+- Render gets user media only through `search_library`: the LLM picks `asset_id`s from search results, never file paths.
 - Editing a scene's narration marks only that scene's clip and render as stale.
 - Status values come from one shared enum (`done`, `needs_you`, `running`, `not_started`, `failed`) used by API and web.
 - API responses are typed (Pydantic in, Pydantic out); generate the web client types from OpenAPI.
