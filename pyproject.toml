@@ -70,5 +70,5 @@ options = "format REVISION_SCRIPT_FILENAME"
 
 [tool.mypy]
 strict = true
-files = ["api", "graph", "research", "workers"]
+files = ["api", "graph", "research", "voice", "workers"]
 plugins = ["pydantic.mypy"]

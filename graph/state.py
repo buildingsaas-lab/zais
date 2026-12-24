@@ -14,10 +14,13 @@ from graph.schemas import (
     ResearchFact,
     ResearchPlan,
     ResearchQuestion,
+    ScriptFact,
+    ScriptScene,
     TokenUsage,
     TopicAssessment,
     TopicDecision,
     TopicInput,
+    VideoInput,
 )
 from research.researcher import Research
 
@@ -55,3 +58,27 @@ class GraphContext:
 
     models: Models
     research: Research
+
+
+class ScriptState(TypedDict, total=False):
+    """A video's script graph. `video` and `facts` are the input."""
+
+    video: VideoInput
+    facts: list[ScriptFact]  # the topic's supported facts; the writer cites them as [F#]
+    scenes: list[ScriptScene]  # write_script, check_coverage, then the reviewer's edits
+    changes: str  # what the reviewer asked to change; empty once written
+    revisions: int  # rounds of requested changes so far
+    approved: bool
+    review_note: str  # for the reviewer: a revision that kept a section, or the revision limit
+    usage: Annotated[list[TokenUsage], add]
+
+
+ScriptUpdate = ScriptState
+
+
+@dataclass(frozen=True)
+class ScriptContext:
+    """Injected into the script graph's nodes."""
+
+    models: Models
+    style_guide: str

@@ -29,7 +29,12 @@ OLLAMA_CONTEXT = 8192
 
 
 class StructuredOutputError(Exception):
-    """The model didn't produce a valid answer, even after retries."""
+    """The model didn't produce a valid answer, even after retries. `usage` is what the tries
+    cost, so a caller that carries on can still count it."""
+
+    def __init__(self, message: str, usage: TokenUsage) -> None:
+        super().__init__(message)
+        self.usage = usage
 
 
 class Models(Protocol):
@@ -130,5 +135,5 @@ async def ask_structured[Schema: BaseModel](
         if attempt < MAX_RETRIES:
             conversation += [raw, HumanMessage(f"That answer was invalid: {error}\nAnswer again.")]
     raise StructuredOutputError(
-        f"No valid {schema.__name__} after {MAX_RETRIES + 1} tries: {error}"
+        f"No valid {schema.__name__} after {MAX_RETRIES + 1} tries: {error}", usage=total
     )
