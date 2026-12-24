@@ -21,7 +21,8 @@ cp web/.env.example web/.env.local
 make infra    # Postgres + pgvector, Redis, RustFS (S3) in Docker; creates infra/.env
 make migrate  # create the tables
 
-make api    # http://localhost:8000  (GET /health, /topics, docs at /docs)
+make api    # http://localhost:8000  (GET /health, /topics, /jobs, docs at /docs)
+make worker # runs queued jobs (topic analysis, renders); dummy jobs until M4
 make web    # http://localhost:3000  (shows whether the API is up)
 ```
 
