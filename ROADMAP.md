@@ -34,16 +34,16 @@ Done when: `docker compose up` gives a working DB, and the web client types rege
 
 Goal: every screen in `design/screens` rebuilt in Next.js using typed data from `web/lib/mock.ts`.
 
-- [ ] App layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
-- [ ] `/topics` — all-topics grid + new-topic form
-- [ ] `/topics/[topicId]` — videos with 4-stage progress, shared research pack, "why a series" signals
-- [ ] `/topics/[topicId]/analyzing` — live progress view (mocked stream)
-- [ ] Video layout — breadcrumb, title row with page actions, routed stage tabs (Script · Voiceover · Render · Repurpose)
-- [ ] Script screen — scene list, narration editor, sources panel, Approve
-- [ ] Voiceover screen — per-scene clips, stale "Script changed" rows, Kokoro / Qwen clone switch
-- [ ] Render screen — preview, scene timeline (widths ∝ narration, min 40px), word timings, critic log, settings
-- [ ] Repurpose screen — 9:16 shorts + platform cards with `current / limit` and Fits / Too long badges
-- [ ] `StatusDot` / `StatusBadge`, Skeleton loading, error + retry, `aria-current`, phone-width layouts
+- [x] App layout — sidebar with logo, "+ New topic", topic tree with episodes and status dots, Voice + style, Settings
+- [x] `/topics` — all-topics grid + new-topic form
+- [x] `/topics/[topicId]` — videos with 4-stage progress, shared research pack, "why a series" signals
+- [x] `/topics/[topicId]/analyzing` — live progress view (mocked stream)
+- [x] Video layout — breadcrumb, title row with page actions, routed stage tabs (Script · Voiceover · Render · Repurpose)
+- [x] Script screen — scene list, narration editor, sources panel, Approve
+- [x] Voiceover screen — per-scene clips, stale "Script changed" rows, Kokoro / Qwen clone switch
+- [x] Render screen — preview, scene timeline (widths ∝ narration, min 40px), word timings, critic log, settings
+- [x] Repurpose screen — 9:16 shorts + platform cards with `current / limit` and Fits / Too long badges
+- [x] `StatusDot` / `StatusBadge`, Skeleton loading, error + retry, `aria-current`, phone-width layouts
 
 Done when: all 7 screens match the design at desktop and phone width.
 
