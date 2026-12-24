@@ -61,7 +61,7 @@ Done when: a dummy job's progress streams to the browser and survives a page rel
 Goal: a topic goes in; a single-video or series decision comes out.
 
 - [ ] `graph/` package — `state.py`, `schemas.py`, `graph.py`, `nodes/`, Postgres checkpointer (`thread_id` = job id)
-- [ ] LLM config — `ChatOllama` (Qwen) with the model chosen per node in config, cloud model optional per node
+- [ ] LLM config — `ChatOllama` (`qwen3:8b` default) with the model chosen per node in config, cloud model optional per node
 - [ ] Prompts as versioned files in `graph/prompts/`, each listing the variables it expects
 - [ ] LangSmith tracing with runs named `{topic_id}/{video_id}/{node}`
 - [ ] Topic analyzer — single video vs series from a scored rubric (structured output, validate, retry ≤ 2)
@@ -86,7 +86,8 @@ Done when: the topic page shows the research pack with sources and fact-check re
 Goal: a script per video, in my voice, approved by me before anything renders.
 
 - [ ] Voice and style guide — `voice/style_guide.md`
-- [ ] Script writer per video — scenes with narration; every factual claim carries a `source_id`
+- [ ] Script writer per video — scenes with narration; every factual claim carries a `source_id`; limits stated in the prompt
+- [ ] Script checks — spoken form (no `/ ^ ( ) [ ] =` in narration), claim coverage of narration sentences (see `docs/pipeline.md` §3)
 - [ ] Human review with `interrupt()` — edit narration, Approve → `Command(resume=...)` → route to Voiceover
 - [ ] Editing a scene marks only that scene's clip and render as stale
 
@@ -96,8 +97,10 @@ Done when: a script pauses for review, edits are saved, and Approve resumes the 
 
 Goal: narration audio per scene, with word timings.
 
-- [ ] `TTSProvider` interface — `KokoroTTS` (default, local CPU) and `QwenCloneTTS` (final renders)
-- [ ] Word timings via alignment to the script (`voice/timestamps.py`) — Kokoro native timings, faster-whisper fallback
+- [ ] `TTSProvider` interface — `KokoroTTS` (default, local CPU) and `QwenCloneTTS` (final renders);
+      pin `torch<2.10`, ship the spaCy `en_core_web_sm` wheel, espeak-ng in setup docs
+- [ ] Word timings via alignment to the script (`voice/timestamps.py`) — Kokoro native timings (primary),
+      faster-whisper fallback with ffmpeg decoding
 - [ ] WAV cache keyed by hash(narration + voice + speed)
 - [ ] "Regenerate changed" redoes only stale clips
 
@@ -122,7 +125,9 @@ Goal: a finished video file that passes an automated visual check.
 
 - [ ] `Renderer` interface + HyperFrames backend + scene templates (`render/`)
 - [ ] `plan_visuals` node — template + `MediaCue`s per scene via the `search_library` tool; cues anchored to word index
-- [ ] Compose — cued library assets copied into the HyperFrames project as timed audio/image/video clips; `asset_usages` recorded
+- [ ] Compose — cued library assets copied into the HyperFrames project as timed audio/image/video clips; `asset_usages` recorded;
+      the compose rules in `docs/pipeline.md` §7 (explicit clip durations, one caption group at a time, frame 0 not empty,
+      vendored GSAP, `check` gates every render)
 - [ ] Render worker; LLM unloaded (`keep_alive=0`) before rendering; no LLM, TTS and render running at the same time
 - [ ] Render cache keyed by hash(composition)
 - [ ] Render critic loop — vision model checks frames, fixes or swaps media cues, re-renders (max 3 tries, reason logged)

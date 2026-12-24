@@ -38,7 +38,7 @@ needs a "spoken form" rule. Details and numbers below.
 - **Quality problems the validator can't see:**
   - The model copies source text verbatim, including "1/wavelength^4" and "(blue, violet)".
   - Scene 4 said "shorter wavelengths like blue are scattered in all directions" with `claims: []`,
-    an unsourced factual statement. The fact-check node must read narration, not just the claims list.
+    an unsourced factual statement. The script check must read narration, not just the claims list.
 
 ## 2. Voiceover (Kokoro-82M, voice `af_heart`, CPU)
 
@@ -106,7 +106,8 @@ needs a "spoken form" rule. Details and numbers below.
 2. **`docs/pipeline.md` §3 Script:** limits stated in the prompt; a scene may have no claims; add a
    *spoken form* rule (no symbols, formulas, brackets or bare numbers that read badly) and a check that
    rejects `/ ^ ( ) [ ] =` in narration.
-3. **`docs/pipeline.md` §2 Fact check:** check narration sentences without a claim, not just claims.
+3. **`docs/pipeline.md` §3 Script:** a claim-coverage check that reads narration sentences, not just
+   claims. (Fact check runs on the research pack, before the script exists.)
 4. **`docs/pipeline.md` §5 Word timings:** Kokoro native timings are primary and complete; Whisper
    alignment only for `QwenCloneTTS` or when Kokoro returns no timings. Decode audio with ffmpeg.
 5. **`docs/pipeline.md` §7 Compose:** the three compose rules above; vendor GSAP.
