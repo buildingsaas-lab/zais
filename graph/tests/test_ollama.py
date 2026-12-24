@@ -1,4 +1,8 @@
-"""The topic graph against the real local model. Opt-in: `uv run pytest -m llm`."""
+"""The topic graph against the real local model. Opt-in: `uv run pytest -m llm`.
+
+Research uses canned passages (no web), so these check the model's answers against our schemas:
+CLAUDE.md asks for that whenever the model or Ollama changes.
+"""
 
 from collections.abc import AsyncIterator
 from typing import Any
@@ -13,8 +17,16 @@ from graph.graph import build_topic_graph
 from graph.llm import ConfiguredModels
 from graph.schemas import TopicInput
 from graph.state import GraphContext
+from research.tests.fakes import FakeResearch
 
 pytestmark = [pytest.mark.llm, pytest.mark.anyio]
+
+F_STRINGS = (
+    "Formatted string literals (f-strings) were added in Python 3.6 by PEP 498. An f-string is "
+    "a string literal prefixed with f or F that contains expressions inside braces, which are "
+    "evaluated at run time. A format specifier can follow the expression after a colon, as in "
+    "f'{price:.2f}'. Since Python 3.8 the = specifier prints the expression text and its value."
+)
 
 
 @pytest.fixture
@@ -29,9 +41,18 @@ async def models() -> AsyncIterator[ConfiguredModels]:
         httpx.get(f"{settings.ollama_url}/api/tags", timeout=2).raise_for_status()
     except httpx.HTTPError:
         pytest.skip(f"Ollama not reachable at {settings.ollama_url}")
-    configured = ConfiguredModels({"assess_topic": settings.model_analyze}, settings.ollama_url)
+    nodes = ["assess_topic", "plan_research", "research_worker", "fact_check", "plan_episodes"]
+    configured = ConfiguredModels(
+        {node: settings.model_analyze for node in nodes}, ollama_url=settings.ollama_url
+    )
     yield configured
     await configured.unload()
+
+
+def topic(title: str) -> TopicInput:
+    return TopicInput(
+        topic_id="llm-test", title=title, audience="Intermediate devs", target_minutes=25
+    )
 
 
 @pytest.mark.parametrize(
@@ -45,11 +66,29 @@ async def test_the_local_model_sizes_obvious_topics_correctly(
     models: ConfiguredModels, title: str, expected: str
 ) -> None:
     graph = build_topic_graph(InMemorySaver(serde=serializer()))
-    topic = TopicInput(
-        topic_id="llm-test", title=title, audience="Intermediate devs", target_minutes=25
-    )
     config: Any = {"configurable": {"thread_id": title}}
+    context = GraphContext(models=models, research=FakeResearch())
 
-    result = await graph.ainvoke({"topic": topic}, config, context=GraphContext(models=models))
+    result = await graph.ainvoke(
+        {"topic": topic(title)}, config, context=context, interrupt_after=["decide_format"]
+    )
 
     assert result["decision"].format == expected
+
+
+async def test_the_local_model_researches_checks_and_plans_a_topic(
+    models: ConfiguredModels,
+) -> None:
+    graph = build_topic_graph(InMemorySaver(serde=serializer()))
+    config: Any = {"configurable": {"thread_id": "full"}}
+    context = GraphContext(models=models, research=FakeResearch(text=F_STRINGS))
+
+    result = await graph.ainvoke(
+        {"topic": topic("What is a Python f-string")}, config, context=context
+    )
+
+    assert result["research_plan"].questions
+    assert result["facts"], "the model found no facts in a passage full of them"
+    assert len(result["checks"]) == len(result["facts"])
+    assert any(check.verdict == "supported" for check in result["checks"])
+    assert len(result["episodes"].videos) == result["decision"].videos

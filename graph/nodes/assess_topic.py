@@ -47,4 +47,4 @@ async def assess_topic(state: TopicState, runtime: Runtime[GraphContext]) -> Top
             detail=assessment.summary,
         )
     )
-    return {"assessment": assessment, "usage": usage}
+    return {"assessment": assessment, "usage": [usage]}

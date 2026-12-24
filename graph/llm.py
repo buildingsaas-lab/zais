@@ -4,12 +4,14 @@ Which model a node uses comes from config (`MODEL_ANALYZE`, ...), as `provider:m
 `ollama:qwen3:8b`. Nodes ask for a model by node name and never name one themselves.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, cast
 
 import ollama
 from langchain.chat_models import init_chat_model
+from langchain.embeddings import init_embeddings
+from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import LanguageModelInput
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.runnables import Runnable
@@ -22,6 +24,8 @@ from graph.schemas import TokenUsage
 StructuredModel = Runnable[LanguageModelInput, dict[str, Any]]
 
 MAX_RETRIES = 2
+# Ollama's context window, in tokens. Research prompts quote sources, which the default cuts off.
+OLLAMA_CONTEXT = 8192
 
 
 class StructuredOutputError(Exception):
@@ -42,9 +46,10 @@ class Models(Protocol):
 
 @dataclass(frozen=True)
 class ConfiguredModels:
-    """Models from config: `by_node` maps a node to `provider:model`."""
+    """Models from config: `by_node` maps a node to `provider:model`; `embed` embeds sources."""
 
     by_node: dict[str, str]
+    embed: str = "ollama:qwen3-embedding:0.6b"
     ollama_url: str = "http://localhost:11434"
 
     def model_name(self, node: str) -> str:
@@ -54,17 +59,22 @@ class ConfiguredModels:
         provider, _, model = self.model_name(node).partition(":")
         options: dict[str, Any] = {"temperature": 0}
         if provider == "ollama":
-            options |= {"base_url": self.ollama_url, "reasoning": think}
+            options |= {"base_url": self.ollama_url, "reasoning": think, "num_ctx": OLLAMA_CONTEXT}
         chat = init_chat_model(model, model_provider=provider, **options)
         return cast(
             StructuredModel,
             chat.with_structured_output(schema, method="json_schema", include_raw=True),
         )
 
+    def embeddings(self) -> Embeddings:
+        provider, _, model = self.embed.partition(":")
+        options = {"base_url": self.ollama_url} if provider == "ollama" else {}
+        return init_embeddings(model, provider=provider, **options)
+
     async def unload(self) -> None:
         """Free memory before media work: CLAUDE.md runs one local model at a time."""
         client = ollama.AsyncClient(host=self.ollama_url)
-        for spec in set(self.by_node.values()):
+        for spec in {*self.by_node.values(), self.embed}:
             provider, _, model = spec.partition(":")
             if provider == "ollama":
                 await client.generate(model=model, prompt="", keep_alive=0)
@@ -95,25 +105,30 @@ async def ask_structured[Schema: BaseModel](
     *,
     model_name: str,
     run_name: str,
+    check: Callable[[Schema], str | None] | None = None,
 ) -> tuple[Schema, TokenUsage]:
     """Ask for an answer matching `schema`; on an invalid one, say why and ask again (≤ 2 times).
 
-    Returns the answer and the tokens every attempt used.
+    `check` catches answers that match the schema but are still wrong (e.g. the wrong number of
+    videos): it returns what is wrong, or None. Returns the answer and every attempt's tokens.
     """
     conversation = list(messages)
     total = TokenUsage(model=model_name)
     named = model.with_config(run_name=run_name)
+    error: object = None
     for attempt in range(MAX_RETRIES + 1):
         result = await named.ainvoke(conversation)
         raw = cast(AIMessage, result["raw"])
         total = _add(total, _usage(model_name, raw))
         parsed = result["parsed"]
         if isinstance(parsed, schema):
-            return parsed, total
-        if attempt == MAX_RETRIES:
-            break
-        error = result["parsing_error"] or "The answer did not match the schema."
-        conversation += [raw, HumanMessage(f"That answer was invalid: {error}\nAnswer again.")]
+            error = check(parsed) if check else None
+            if error is None:
+                return parsed, total
+        else:
+            error = result["parsing_error"] or "The answer did not match the schema."
+        if attempt < MAX_RETRIES:
+            conversation += [raw, HumanMessage(f"That answer was invalid: {error}\nAnswer again.")]
     raise StructuredOutputError(
-        f"No valid {schema.__name__} after {MAX_RETRIES + 1} tries: {result['parsing_error']}"
+        f"No valid {schema.__name__} after {MAX_RETRIES + 1} tries: {error}"
     )

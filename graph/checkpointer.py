@@ -22,6 +22,12 @@ STATE_TYPES = [
         schemas.DecisionSignal,
         schemas.TopicDecision,
         schemas.TokenUsage,
+        schemas.ResearchQuestion,
+        schemas.ResearchPlan,
+        schemas.ResearchFact,
+        schemas.FactCheck,
+        schemas.PlannedVideo,
+        schemas.EpisodePlan,
     )
 ]
 

@@ -22,4 +22,4 @@ def decide_format(state: TopicState, runtime: Runtime[GraphContext]) -> TopicUpd
     send(StepEvent(step="analyze", status=Status.DONE))
     outcome = f"series of {decision.videos} videos" if decision.format == "series" else "one video"
     send(LogEvent(title=f"Decided: {outcome} (score {decision.total_score:.2f})"))
-    return {"decision": decision, "usage": None}
+    return {"decision": decision}
