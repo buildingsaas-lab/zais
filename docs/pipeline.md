@@ -93,7 +93,7 @@ Checks before human review (failures go back to the writer with the reason, max 
 | | |
 |---|---|
 | In | approved `Scene[]`, voice settings |
-| Out | `VoiceClip` per scene (WAV in MinIO, duration) |
+| Out | `VoiceClip` per scene (WAV in S3, duration) |
 | Runs | `tts_worker` (LLM unloaded first) |
 | Cache | hash(narration + voice + speed) |
 
@@ -144,7 +144,7 @@ In the spike, Whisper's timings sat a median 40–55 ms (worst 393 ms) from Koko
 | | |
 |---|---|
 | In | `VisualPlan`, `VoiceClip[]`, `WordTiming[]` |
-| Out | `Render` (MP4 in MinIO), `CriticLog` |
+| Out | `Render` (MP4 in S3), `CriticLog` |
 | Runs | `render_worker` (LLM and TTS not running) |
 | Cache | hash(composition) |
 | Cap | critic: 3 tries; records `stop_reason` |
@@ -181,7 +181,7 @@ the user, enriched automatically, and found by plain-language search during *Pla
 
 ### Upload (`/library` screen, needs design)
 
-1. The web app asks the API for a presigned MinIO URL and uploads the file directly.
+1. The web app asks the API for a presigned S3 URL and uploads the file directly.
 2. The form fields are `title`, `description` (*what it is*), `use_when` (*situations to use it*),
    `tags`, optional `trim_in` / `trim_out`, and `license_note`.
 3. The API creates a `LibraryAsset` with status `running` and queues an ingest job.

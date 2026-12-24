@@ -4,13 +4,17 @@ version = "0.1.0"
 description = "Zais, an AI content studio: topic to researched, fact-checked video plus repurposed posts."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi[standard]",
+    "psycopg[binary]>=3.3.11",
     "pydantic-settings",
+    "sqlalchemy[asyncio]>=2.1.10",
 ]
 
 [dependency-groups]
 dev = [
     "httpx",
+    "mypy>=2.5.0",
     "pytest",
     "ruff",
 ]
@@ -28,3 +32,28 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["api/tests"]
+markers = ["db: needs the compose Postgres (`make infra`); skipped when it isn't running"]
+
+[tool.alembic]
+# Migrations: `make migrate` (upgrade to head), `make migration m="what changed"` (autogenerate).
+# The database URL comes from DATABASE_URL (api/config.py), not from this file.
+script_location = "%(here)s/api/db/migrations"
+file_template = "%%(year)d_%%(month).2d_%%(day).2d_%%(rev)s_%%(slug)s"
+prepend_sys_path = ["."]
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_fix"
+type = "module"
+module = "ruff"
+options = "check --fix REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_format"
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"
+
+[tool.mypy]
+strict = true
+files = ["api"]
+plugins = ["pydantic.mypy"]

@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file="api/.env", extra="ignore")
 
     web_origin: str = "http://localhost:3000"
+    database_url: str = "postgresql+psycopg://zais:zais@localhost:5434/zais"
 
 
 @lru_cache

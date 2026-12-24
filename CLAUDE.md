@@ -31,14 +31,15 @@ research pack; each video owns its scenes, audio clips, renders and repurposed a
   Qwen4-35B-A3B (~36 GB) or a cloud model optional per node where the machine allows
 - TTS: Kokoro-82M (local, CPU) behind `TTSProvider`; `QwenCloneTTS` for final renders
 - Render: HyperFrames CLI workers; ffmpeg for cuts and 9:16 reframes
-- Data: Postgres + pgvector, Redis (job queue), MinIO/S3 (media)
+- Data: Postgres + pgvector (SQLAlchemy 2 async + Alembic), Redis (job queue), S3 for media (RustFS locally)
 - Tooling: `uv` (Python), `pnpm` (web), Docker Compose for infra
 
 ## Repo structure
 
 ```
 web/          Next.js app (routes below), components/ui = shadcn, lib/api.ts = typed client
-api/          FastAPI: routers/ (topics, videos, jobs, assets), sse.py, deps.py
+api/          FastAPI: routers/ (topics, videos, jobs, assets), schemas/ (API models), status.py (shared
+              Status enum), db/ (models/, session.py, migrations/), openapi.py, sse.py
 graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py, nodes/ (one file per node), prompts/
 research/     search.py (SearchProvider), fetch/github/papers tools, source store
 library/      ingest.py, describe.py, search.py (search_library) for the media library
@@ -61,14 +62,16 @@ Keep this list accurate. Run everything from the repo root.
 - Install: `make install` (`uv sync` + `pnpm install`)
 - API: `make api` → `uv run fastapi dev api/main.py` (http://localhost:8000)
 - Web: `make web` → `pnpm --dir web dev` (http://localhost:3000)
-- Tests: `make test` → `uv run pytest` · `pnpm --dir web test` (placeholder until the first web test)
-- Lint/format: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `pnpm --dir web lint` · `pnpm --dir web typecheck`
+- Infra: `make infra` (Postgres :5434, Redis :6379, RustFS S3 :9000 / console :9001) · `make infra-down`
+- Migrations: `make migrate` (upgrade to head) · `make migration m="what changed"` (autogenerate, then review it)
+- Web client types: `make api-types` (writes `web/lib/openapi.json` + `web/lib/api-types.ts`; run after any API change)
+- Tests: `make test` → `uv run pytest` · `pnpm --dir web test` (placeholder until the first web test).
+  Tests marked `db` need `make infra`; they skip with a reason when Postgres is down.
+- Lint/format/types: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `uv run mypy` (strict, `api/`) · `pnpm --dir web lint` · `pnpm --dir web typecheck`
 - Format (write): `uv run ruff format .`
 - Web build: `pnpm --dir web build`
 
 Not set up yet (add when the package exists):
-- Infra: `docker compose -f infra/docker-compose.yml up -d`
-- Python types: `uv run mypy graph api`
 - Evals: `uv run python -m evals.run_evals`
 - Local model: `ollama pull qwen3:8b`
 

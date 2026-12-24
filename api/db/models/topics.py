@@ -1,0 +1,54 @@
+import uuid
+
+from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from api.db.base import Base, IdMixin, TimestampMixin, status_column
+from api.status import Status
+
+
+class Topic(IdMixin, TimestampMixin, Base):
+    """The root of the hierarchy. Owns the shared research pack (from M5) and its videos."""
+
+    __tablename__ = "topics"
+
+    title: Mapped[str]
+    brief: Mapped[str] = mapped_column(default="", server_default="")
+    status: Mapped[Status] = status_column()
+
+    videos: Mapped[list["Video"]] = relationship(
+        back_populates="topic", cascade="all, delete-orphan", order_by="Video.episode"
+    )
+
+
+class Video(IdMixin, TimestampMixin, Base):
+    """One video of a topic: a single video, or one episode of a series."""
+
+    __tablename__ = "videos"
+    __table_args__ = (UniqueConstraint("topic_id", "episode"),)
+
+    topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
+    episode: Mapped[int] = mapped_column(default=1, server_default="1")
+    title: Mapped[str]
+    status: Mapped[Status] = status_column()
+
+    topic: Mapped[Topic] = relationship(back_populates="videos")
+    scenes: Mapped[list["Scene"]] = relationship(
+        back_populates="video", cascade="all, delete-orphan", order_by="Scene.position"
+    )
+
+
+class Scene(IdMixin, TimestampMixin, Base):
+    """One scene of a video's script. Editing its narration makes its clip and render stale."""
+
+    __tablename__ = "scenes"
+    __table_args__ = (UniqueConstraint("video_id", "position"),)
+
+    video_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    narration: Mapped[str] = mapped_column(default="", server_default="")
+    # sha256 of the narration; a clip made from a different hash is stale.
+    narration_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    status: Mapped[Status] = status_column()
+
+    video: Mapped[Video] = relationship(back_populates="scenes")
