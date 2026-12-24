@@ -17,15 +17,16 @@ Goal: two runnable apps with checks in place.
 
 Done when: `make lint && make test` pass and the home page shows "API is up".
 
-## M1 — Infra & data
+## M1 — Infra & data ✅
 
 Goal: real storage and one shared vocabulary between API and web.
 
-- [ ] Docker Compose — Postgres + pgvector, Redis, MinIO; `infra/.env.example`
-- [ ] DB schema + migrations — topics, videos, scenes, clips, renders, assets, jobs, `library_assets`, `asset_usages`
-- [ ] Shared `Status` enum — `done`, `needs_you`, `running`, `not_started`, `failed`, used by API and web
-- [ ] Typed API — Pydantic in/out; web client types generated from OpenAPI into `web/lib/api.ts`
-- [ ] mypy strict on `api/` (and `graph/`, `library/` once they exist)
+- [x] Docker Compose — Postgres + pgvector, Redis, RustFS (S3; MinIO no longer ships images); `infra/.env.example`
+- [x] DB schema + migrations — topics, videos, scenes, clips, renders, assets, jobs, `library_assets`, `asset_usages`
+      (`library_assets.embedding` and `search_tsv` land in M7.5, once `MODEL_EMBED` fixes the vector size)
+- [x] Shared `Status` enum — `done`, `needs_you`, `running`, `not_started`, `failed`, used by API and web
+- [x] Typed API — Pydantic in/out; web client types generated from OpenAPI (`web/lib/api-types.ts`, client in `web/lib/api.ts`)
+- [x] mypy strict on `api/` (and `graph/`, `library/` once they exist)
 
 Done when: `docker compose up` gives a working DB, and the web client types regenerate from the API.
 
@@ -110,8 +111,9 @@ Done when: every scene has a playable clip with word timings, and unchanged scen
 
 Goal: my own sound effects, memes and video clips, searchable in plain language. Design: `docs/pipeline.md`.
 
+- [ ] Library search columns — `embedding` (vector, size from `MODEL_EMBED`) and `search_tsv` on `library_assets`
 - [ ] Library screen design — `design/screens/Library.dc.html` (**needs design** before any UI work)
-- [ ] Upload — presigned MinIO upload; title, what it is, when to use it, tags, trim, license note
+- [ ] Upload — presigned S3 upload (RustFS locally); title, what it is, when to use it, tags, trim, license note
 - [ ] Ingest job — ffprobe, preview, dedupe by file hash
 - [ ] Auto-describe — vision model on keyframes (meme, video), Whisper transcript (video), cached by file hash
 - [ ] Embeddings (`MODEL_EMBED`) + full-text; hybrid `search_library` with filters and rank fusion
