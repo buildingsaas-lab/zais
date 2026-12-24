@@ -3,16 +3,15 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 
-import { TopicCard } from "@/app/(studio)/topics/topic-card";
+import { TopicCard, type TopicCardData } from "@/app/(studio)/topics/topic-card";
 import { Input } from "@/components/ui/input";
-import type { MockTopic } from "@/lib/mock";
 
 /** The Topics page: header with search, the new-topic form (children), then the topic grid. */
 export function TopicsBrowser({
   topics,
   children,
 }: {
-  topics: MockTopic[];
+  topics: TopicCardData[];
   children: React.ReactNode;
 }) {
   const [query, setQuery] = useState("");

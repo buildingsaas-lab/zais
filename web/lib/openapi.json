@@ -21,6 +21,13 @@
             "title": "Reason",
             "type": "string"
           },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
           "type": {
             "const": "decision",
             "default": "decision",
@@ -37,9 +44,36 @@
           "type",
           "format",
           "videos",
-          "reason"
+          "reason",
+          "signals"
         ],
         "title": "DecisionEvent",
+        "type": "object"
+      },
+      "DecisionSignal": {
+        "description": "One rubric criterion: what it measured, and its 0-1 score.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "score"
+        ],
+        "title": "DecisionSignal",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -610,6 +644,13 @@
       },
       "TopicCreate": {
         "properties": {
+          "audience": {
+            "default": "Intermediate devs",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Audience",
+            "type": "string"
+          },
           "brief": {
             "default": "",
             "maxLength": 4000,
@@ -629,6 +670,14 @@
             ],
             "title": "Budget Usd"
           },
+          "target_minutes": {
+            "default": 25,
+            "description": "Target length of one video",
+            "maximum": 120.0,
+            "minimum": 5.0,
+            "title": "Target Minutes",
+            "type": "integer"
+          },
           "title": {
             "maxLength": 200,
             "minLength": 1,
@@ -640,6 +689,50 @@
           "title"
         ],
         "title": "TopicCreate",
+        "type": "object"
+      },
+      "TopicDecision": {
+        "properties": {
+          "format": {
+            "enum": [
+              "single",
+              "series"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "total_score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Total Score",
+            "type": "number"
+          },
+          "videos": {
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "videos",
+          "reason",
+          "total_score",
+          "signals"
+        ],
+        "title": "TopicDecision",
         "type": "object"
       },
       "TopicDetail": {
@@ -656,6 +749,10 @@
             ],
             "title": "Analysis Job Id"
           },
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
           "brief": {
             "title": "Brief",
             "type": "string"
@@ -665,6 +762,26 @@
             "title": "Created At",
             "type": "string"
           },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -672,6 +789,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/Status"
+          },
+          "target_minutes": {
+            "title": "Target Minutes",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -695,16 +816,32 @@
           "title",
           "brief",
           "status",
+          "audience",
+          "target_minutes",
+          "format",
           "created_at",
           "updated_at",
           "videos",
+          "decision",
           "analysis_job_id"
         ],
         "title": "TopicDetail",
         "type": "object"
       },
+      "TopicFormat": {
+        "enum": [
+          "single",
+          "series"
+        ],
+        "title": "TopicFormat",
+        "type": "string"
+      },
       "TopicSummary": {
         "properties": {
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
           "brief": {
             "title": "Brief",
             "type": "string"
@@ -714,6 +851,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -721,6 +868,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/Status"
+          },
+          "target_minutes": {
+            "title": "Target Minutes",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -737,6 +888,9 @@
           "title",
           "brief",
           "status",
+          "audience",
+          "target_minutes",
+          "format",
           "created_at",
           "updated_at"
         ],
@@ -851,6 +1005,21 @@
           "status"
         ],
         "title": "VideoSummary",
+        "type": "object"
+      },
+      "WorkerStatus": {
+        "properties": {
+          "alive": {
+            "description": "Workers that sent a heartbeat in the last 30 s",
+            "minimum": 0.0,
+            "title": "Alive",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alive"
+        ],
+        "title": "WorkerStatus",
         "type": "object"
       }
     }
@@ -1273,6 +1442,28 @@
         "summary": "Get Topic",
         "tags": [
           "topics"
+        ]
+      }
+    },
+    "/workers": {
+      "get": {
+        "description": "How many workers are running, so a queued job can say whether anything will pick it up.",
+        "operationId": "read_workers_workers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Workers",
+        "tags": [
+          "workers"
         ]
       }
     }

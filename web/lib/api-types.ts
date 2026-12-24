@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Workers
+         * @description How many workers are running, so a queued job can say whether anything will pick it up.
+         */
+        get: operations["read_workers_workers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -181,6 +201,8 @@ export interface components {
             format: "single" | "series";
             /** Reason */
             reason: string;
+            /** Signals */
+            signals: components["schemas"]["DecisionSignal"][];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -188,6 +210,18 @@ export interface components {
             type: "decision";
             /** Videos */
             videos: number;
+        };
+        /**
+         * DecisionSignal
+         * @description One rubric criterion: what it measured, and its 0-1 score.
+         */
+        DecisionSignal: {
+            /** Name */
+            name: string;
+            /** Score */
+            score: number;
+            /** Value */
+            value: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -431,19 +465,48 @@ export interface components {
         /** TopicCreate */
         TopicCreate: {
             /**
+             * Audience
+             * @default Intermediate devs
+             */
+            audience: string;
+            /**
              * Brief
              * @default
              */
             brief: string;
             /** Budget Usd */
             budget_usd?: number | null;
+            /**
+             * Target Minutes
+             * @description Target length of one video
+             * @default 25
+             */
+            target_minutes: number;
             /** Title */
             title: string;
+        };
+        /** TopicDecision */
+        TopicDecision: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "single" | "series";
+            /** Reason */
+            reason: string;
+            /** Signals */
+            signals: components["schemas"]["DecisionSignal"][];
+            /** Total Score */
+            total_score: number;
+            /** Videos */
+            videos: number;
         };
         /** TopicDetail */
         TopicDetail: {
             /** Analysis Job Id */
             analysis_job_id: string | null;
+            /** Audience */
+            audience: string;
             /** Brief */
             brief: string;
             /**
@@ -451,12 +514,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            decision: components["schemas"]["TopicDecision"] | null;
+            format: components["schemas"]["TopicFormat"] | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             status: components["schemas"]["Status"];
+            /** Target Minutes */
+            target_minutes: number;
             /** Title */
             title: string;
             /**
@@ -467,8 +534,15 @@ export interface components {
             /** Videos */
             videos: components["schemas"]["VideoSummary"][];
         };
+        /**
+         * TopicFormat
+         * @enum {string}
+         */
+        TopicFormat: "single" | "series";
         /** TopicSummary */
         TopicSummary: {
+            /** Audience */
+            audience: string;
             /** Brief */
             brief: string;
             /**
@@ -476,12 +550,15 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            format: components["schemas"]["TopicFormat"] | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             status: components["schemas"]["Status"];
+            /** Target Minutes */
+            target_minutes: number;
             /** Title */
             title: string;
             /**
@@ -539,6 +616,14 @@ export interface components {
             status: components["schemas"]["Status"];
             /** Title */
             title: string;
+        };
+        /** WorkerStatus */
+        WorkerStatus: {
+            /**
+             * Alive
+             * @description Workers that sent a heartbeat in the last 30 s
+             */
+            alive: number;
         };
     };
     responses: never;
@@ -863,6 +948,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_workers_workers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerStatus"];
                 };
             };
         };

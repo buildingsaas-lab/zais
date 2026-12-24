@@ -110,16 +110,21 @@ function TopicTreeItem({ topic, pathname }: { topic: NavTopic; pathname: string 
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
         <div className="flex items-center gap-0.5">
-          <CollapsibleTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="text-zinc-500"
-              aria-label={`${open ? "Hide" : "Show"} videos in ${topic.title}`}
-            >
-              <ChevronRight className={open ? "rotate-90 transition-transform" : "transition-transform"} />
-            </Button>
-          </CollapsibleTrigger>
+          {topic.videos.length > 0 ? (
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-zinc-500"
+                aria-label={`${open ? "Hide" : "Show"} videos in ${topic.title}`}
+              >
+                <ChevronRight className={open ? "rotate-90 transition-transform" : "transition-transform"} />
+              </Button>
+            </CollapsibleTrigger>
+          ) : (
+            // Nothing to open yet; keeps the title lined up with the others.
+            <span aria-hidden className="size-6 shrink-0" />
+          )}
           <SidebarMenuButton asChild isActive={isActive} className="min-w-0 flex-1">
             <Link href={topic.href} aria-current={isActive ? "page" : undefined}>
               <span className="min-w-0 flex-1 truncate">{topic.title}</span>
@@ -130,23 +135,25 @@ function TopicTreeItem({ topic, pathname }: { topic: NavTopic; pathname: string 
             </Link>
           </SidebarMenuButton>
         </div>
-        <CollapsibleContent>
-          <SidebarMenuSub>
-            {topic.videos.map((video) => {
-              const isVideoActive = pathname?.startsWith(`${video.basePath}/`) ?? false;
-              return (
-                <SidebarMenuSubItem key={video.id}>
-                  <SidebarMenuSubButton asChild isActive={isVideoActive}>
-                    <Link href={video.href} aria-current={isVideoActive ? "page" : undefined}>
-                      <StatusDot status={video.status} />
-                      <span className="truncate">{video.label}</span>
-                    </Link>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              );
-            })}
-          </SidebarMenuSub>
-        </CollapsibleContent>
+        {topic.videos.length > 0 && (
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {topic.videos.map((video) => {
+                const isVideoActive = pathname?.startsWith(`${video.basePath}/`) ?? false;
+                return (
+                  <SidebarMenuSubItem key={video.id}>
+                    <SidebarMenuSubButton asChild isActive={isVideoActive}>
+                      <Link href={video.href} aria-current={isVideoActive ? "page" : undefined}>
+                        <StatusDot status={video.status} />
+                        <span className="truncate">{video.label}</span>
+                      </Link>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                );
+              })}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        )}
       </SidebarMenuItem>
     </Collapsible>
   );

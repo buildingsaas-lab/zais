@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ApiStatus, ApiStatusFallback } from "@/app/(studio)/api-status";
@@ -13,11 +14,12 @@ import {
   SidebarHeader,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import { topics } from "@/lib/mock";
+import { listTopics } from "@/lib/api";
+import { topics as sampleTopics } from "@/lib/mock";
 import { videoHref, videoPath, videoProgress } from "@/lib/video-progress";
 
-function navTopics(): NavTopic[] {
-  return topics.map((topic) => ({
+function sampleNavTopics(): NavTopic[] {
+  return sampleTopics.map((topic) => ({
     id: topic.id,
     title: topic.title,
     href: `/topics/${topic.id}`,
@@ -29,6 +31,19 @@ function navTopics(): NavTopic[] {
       basePath: videoPath(topic.id, video.id),
     })),
   }));
+}
+
+/** Your topics from the API (newest first), then the samples. Samples only if the API is down. */
+async function AllTopicsTree() {
+  await connection();
+  const saved = await listTopics();
+  const yours: NavTopic[] = (saved.data ?? []).map((topic) => ({
+    id: topic.id,
+    title: topic.title,
+    href: `/topics/${topic.id}`,
+    videos: [],
+  }));
+  return <TopicTree topics={[...yours, ...sampleNavTopics()]} />;
 }
 
 /** Studio sidebar. At phone width it stacks above the page, as in the design. */
@@ -62,7 +77,9 @@ export function AppSidebar() {
         <SidebarGroup className="pb-0">
           <NavLinks links={[{ label: "All topics", href: "/topics" }]} />
         </SidebarGroup>
-        <TopicTree topics={navTopics()} />
+        <Suspense fallback={<TopicTree topics={sampleNavTopics()} />}>
+          <AllTopicsTree />
+        </Suspense>
       </SidebarContent>
       <SidebarFooter>
         <SidebarSeparator className="mx-0" />

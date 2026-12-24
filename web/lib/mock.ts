@@ -2,7 +2,7 @@
  * Mock data for the UI shell (M2). Shapes extend the generated API types, so swapping a mock
  * for a real `api.GET(...)` later only changes where the data comes from.
  */
-import type { Status, TopicDetail, VideoSummary } from "@/lib/api";
+import type { DecisionSignal, Status, TopicDetail, TopicFormat, VideoSummary } from "@/lib/api";
 
 export const STAGES = [
   { key: "script", label: "Script", tab: "Script" },
@@ -19,12 +19,7 @@ export type MockVideo = VideoSummary & {
   runtime?: string;
 };
 
-export type TopicFormat = "single" | "series";
-
 export type ResearchSummary = { facts: number; sources: number; flagged: number };
-
-/** One input to the single-video-or-series decision (M4 makes these real). */
-export type DecisionSignal = { name: string; value: string; score: number };
 
 /** A source in the topic's research pack. */
 export type MockSource = { id: string; title: string };
@@ -60,9 +55,11 @@ export type MockScene = {
   claims: MockClaim[];
 };
 
-export type MockTopic = Omit<TopicDetail, "videos" | "analysis_job_id"> & {
+export type MockTopic = Omit<
+  TopicDetail,
+  "videos" | "analysis_job_id" | "decision" | "format" | "target_minutes"
+> & {
   format: TopicFormat;
-  audience: string;
   /** Shown as-is until the API supplies it; avoids clock reads during prerender. */
   updatedLabel: string;
   videos: MockVideo[];

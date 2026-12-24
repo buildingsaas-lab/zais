@@ -19,6 +19,10 @@ export type TopicCreate = Schemas["TopicCreate"];
 export type TopicSummary = Schemas["TopicSummary"];
 export type TopicDetail = Schemas["TopicDetail"];
 export type VideoSummary = Schemas["VideoSummary"];
+export type TopicFormat = Schemas["TopicFormat"];
+/** The single-video-or-series call and the scored rubric behind it. */
+export type TopicDecision = Schemas["TopicDecision"];
+export type DecisionSignal = Schemas["DecisionSignal"];
 export type JobDetail = Schemas["JobDetail"];
 export type JobEventRecord = Schemas["JobEventRecord"];
 /** Anything a job sends while it runs; `type` says which. */
@@ -45,6 +49,10 @@ async function load<T>(request: () => Promise<{ data?: T; response: Response }>)
   } catch {
     return { error: "unavailable" };
   }
+}
+
+export function listTopics(): Promise<Loaded<TopicSummary[]>> {
+  return load(() => api.GET("/topics", { cache: "no-store" }));
 }
 
 export function getTopic(topicId: string): Promise<Loaded<TopicDetail>> {
