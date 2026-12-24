@@ -38,6 +38,8 @@ class VideoSummary(BaseModel):
     status: Status
     # From the topic's episode plan; None for a video added by hand.
     plan: VideoPlan | None
+    # Where its script is: not started, being written, waiting for review, approved.
+    script_status: Status = Status.NOT_STARTED
 
 
 class TopicSummary(BaseModel):

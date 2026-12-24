@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from api.db.models import Fact, JobKind, Topic, TopicSource, Verdict, Video
 from api.deps import RedisClient, Session
-from api.jobs import latest_job, start_job
+from api.jobs import latest_job, latest_video_job, script_status, start_job
 from api.schemas.research import ResearchSummary
 from api.schemas.topics import TopicCreate, TopicDetail, TopicSummary
 
@@ -51,7 +51,11 @@ async def get_topic(topic_id: uuid.UUID, session: Session) -> TopicDetail:
     if topic is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Topic not found")
     analysis = await latest_job(session, topic.id, JobKind.ANALYZE_TOPIC)
-    return TopicDetail.model_validate(topic).model_copy(
+    detail = TopicDetail.model_validate(topic)
+    for video in detail.videos:
+        job = await latest_video_job(session, video.id, JobKind.WRITE_SCRIPT)
+        video.script_status = script_status(job)
+    return detail.model_copy(
         update={
             "analysis_job_id": analysis.id if analysis else None,
             "research": await research_summary(session, topic.id),
