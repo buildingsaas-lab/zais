@@ -13,7 +13,7 @@ export const STAGES = [
 
 export type Stage = (typeof STAGES)[number]["key"];
 
-export type MockVideo = Omit<VideoSummary, "plan" | "script_status"> & {
+export type MockVideo = Omit<VideoSummary, "plan" | "script_status" | "voice_status"> & {
   stages: Record<Stage, Status>;
   /** Runtime of the finished video, e.g. "18 min". */
   runtime?: string;

@@ -11,7 +11,9 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from api.config import get_settings
+from api.db.models import VoiceProvider
 from api.db.session import make_engine, make_sessionmaker
+from api.storage import S3Store
 from graph.checkpointer import open_checkpointer
 from graph.llm import ConfiguredModels
 from graph.tracing import configure_tracing
@@ -19,6 +21,8 @@ from research.fetch import TIMEOUT_SECONDS, web_client
 from research.researcher import LiveResearch
 from research.search import SearxngSearch
 from research.store import SourceStore
+from voice.transcribe import WhisperTranscriber
+from voice.tts import KokoroTTS
 from workers import heartbeat, queue
 from workers.context import Services
 from workers.runner import run_job
@@ -64,7 +68,14 @@ async def main() -> None:
                 store=SourceStore(sessionmaker, models.embeddings()),
                 github_token=settings.github_token,
             )
-            services = Services(checkpointer=checkpointer, models=models, research=research)
+            services = Services(
+                checkpointer=checkpointer,
+                models=models,
+                research=research,
+                media=S3Store.from_settings(settings),
+                voices={VoiceProvider.KOKORO: KokoroTTS()},  # the Qwen clone comes later
+                transcriber=WhisperTranscriber(settings.whisper_model),
+            )
 
             async def process(queued: queue.QueuedJob) -> None:
                 log.info("Running job %s", queued.job_id)

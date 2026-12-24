@@ -10,6 +10,7 @@ from api.deps import RedisClient, Session
 from api.jobs import latest_job, latest_video_job, script_status, start_job
 from api.schemas.research import ResearchSummary
 from api.schemas.topics import TopicCreate, TopicDetail, TopicSummary
+from api.voiceover import voice_stage
 
 router = APIRouter(prefix="/topics", tags=["topics"])
 
@@ -52,9 +53,11 @@ async def get_topic(topic_id: uuid.UUID, session: Session) -> TopicDetail:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Topic not found")
     analysis = await latest_job(session, topic.id, JobKind.ANALYZE_TOPIC)
     detail = TopicDetail.model_validate(topic)
+    rows = {video.id: video for video in topic.videos}
     for video in detail.videos:
         job = await latest_video_job(session, video.id, JobKind.WRITE_SCRIPT)
         video.script_status = script_status(job)
+        video.voice_status = await voice_stage(session, rows[video.id])
     return detail.model_copy(
         update={
             "analysis_job_id": analysis.id if analysis else None,

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import JobKind, Scene, Source, Topic, Video
+from api.db.models import Job, JobKind, Scene, Source, Topic, Video
 from api.deps import RedisClient, Session
 from api.jobs import (
     answer_review,
@@ -27,6 +27,7 @@ from api.schemas.videos import (
     VideoStages,
 )
 from api.status import Status
+from api.voiceover import voice_stage
 from graph.nodes.review_script import MAX_REVISIONS
 
 router = APIRouter(prefix="/videos", tags=["videos"])
@@ -54,7 +55,7 @@ async def get_video(video_id: uuid.UUID, session: Session) -> VideoDetail:
         episode=video.episode,
         title=video.title,
         plan=VideoPlan.model_validate(video.plan) if video.plan else None,
-        stages=VideoStages(script=script_status(job)),
+        stages=VideoStages(script=script_status(job), voice=await voice_stage(session, video)),
     )
 
 
@@ -88,12 +89,12 @@ async def write_script(
 async def edit_scene(
     video_id: uuid.UUID, scene_id: uuid.UUID, body: SceneEdit, session: Session
 ) -> SceneOut:
-    """Save an edit while the script waits for review. A new narration gets a new hash, so only
-    this scene's voiceover clip and render go stale."""
+    """Save an edit while the script waits for review, or once it's approved. A new narration
+    gets a new hash, so only this scene's voiceover clip and render go stale."""
     scene = await session.get(Scene, scene_id)
     if scene is None or scene.video_id != video_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Scene not found")
-    if not is_waiting_for_review(await latest_video_job(session, video_id, JobKind.WRITE_SCRIPT)):
+    if not is_editable(await latest_video_job(session, video_id, JobKind.WRITE_SCRIPT)):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="The script isn't open for edits")
     if body.narration is not None and body.narration != scene.narration:
         scene.narration = body.narration
@@ -121,6 +122,12 @@ async def review_script(
     return JobSummary.model_validate(job)
 
 
+def is_editable(job: Job | None) -> bool:
+    """Edits save while the script waits for review and after it's approved, not while the
+    script is being written."""
+    return is_waiting_for_review(job) or (job is not None and job.status == Status.DONE)
+
+
 async def script_view(session: AsyncSession, video: Video) -> ScriptView:
     job = await latest_video_job(session, video.id, JobKind.WRITE_SCRIPT)
     scenes = await session.scalars(
@@ -132,7 +139,8 @@ async def script_view(session: AsyncSession, video: Video) -> ScriptView:
         status=script_status(job),
         job=JobSummary.model_validate(job) if job else None,
         scenes=await scenes_out(session, list(scenes)),
-        can_edit=is_waiting_for_review(job),
+        can_edit=is_editable(job),
+        in_review=is_waiting_for_review(job),
         revisions_left=max(0, MAX_REVISIONS - revisions),
         review_note=(job.params.get("review_note") or None) if job else None,
     )

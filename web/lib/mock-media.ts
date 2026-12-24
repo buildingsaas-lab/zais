@@ -56,23 +56,6 @@ export const clips: Record<string, MockClip[]> = {
   [EVALS]: scripts[EVALS].map((scene) => readyClip(scene, scene.position === 2)),
 };
 
-export type VoiceSettings = { provider: "kokoro" | "qwen_clone"; speed: number; sceneGapMs: number };
-
-export const VOICES = [
-  {
-    provider: "kokoro",
-    name: "Kokoro · af_heart",
-    tag: "Draft + default",
-    description: "82M params, runs on CPU, word timestamps built in.",
-  },
-  {
-    provider: "qwen_clone",
-    name: "My voice · Qwen clone",
-    tag: "Final render",
-    description: "Sounds like me. Heavier, so it runs only on the final pass.",
-  },
-] as const;
-
 // ── Render ───────────────────────────────────────────────────────────────────
 
 export const renders: Record<string, RenderCritic> = {

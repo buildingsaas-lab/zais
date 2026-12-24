@@ -60,6 +60,9 @@ class Video(IdMixin, TimestampMixin, Base):
     status: Mapped[Status] = status_column()
     # From the episode plan: {"outcomes": [...], "outline": [...]}. None for videos added by hand.
     plan: Mapped[dict[str, Any] | None]
+    # How the narration is spoken: provider, voice, speed, scene gap (api/schemas/voiceover.py).
+    # Empty means the defaults.
+    voice_settings: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
 
     topic: Mapped[Topic] = relationship(back_populates="videos")
     scenes: Mapped[list["Scene"]] = relationship(

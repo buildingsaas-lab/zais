@@ -29,6 +29,11 @@ export type SceneOut = Schemas["SceneOut"];
 export type SceneEdit = Schemas["SceneEdit"];
 export type SceneVisual = Schemas["SceneVisual"];
 export type TopicFormat = Schemas["TopicFormat"];
+export type VoiceoverView = Schemas["VoiceoverView"];
+export type VoiceScene = Schemas["VoiceScene"];
+export type ClipOut = Schemas["ClipOut"];
+export type VoiceSettings = Schemas["VoiceSettings"];
+export type WordTiming = Schemas["WordTiming"];
 /** The single-video-or-series call and the scored rubric behind it. */
 export type TopicDecision = Schemas["TopicDecision"];
 export type DecisionSignal = Schemas["DecisionSignal"];
@@ -88,6 +93,15 @@ export function getVideo(videoId: string): Promise<Loaded<VideoDetail>> {
 export function getScript(videoId: string): Promise<Loaded<ScriptView>> {
   return load(() =>
     api.GET("/videos/{video_id}/script", {
+      params: { path: { video_id: videoId } },
+      cache: "no-store",
+    })
+  );
+}
+
+export function getVoiceover(videoId: string): Promise<Loaded<VoiceoverView>> {
+  return load(() =>
+    api.GET("/videos/{video_id}/voiceover", {
       params: { path: { video_id: videoId } },
       cache: "no-store",
     })

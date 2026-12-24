@@ -30,6 +30,98 @@
         "title": "ClaimOut",
         "type": "object"
       },
+      "ClipOut": {
+        "properties": {
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Url"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/VoiceProvider"
+          },
+          "speed": {
+            "title": "Speed",
+            "type": "number"
+          },
+          "stale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "script_changed",
+                  "voice_changed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "voice": {
+            "title": "Voice",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/WordTiming"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "provider",
+          "voice",
+          "speed",
+          "duration",
+          "audio_url",
+          "words",
+          "problem",
+          "stale"
+        ],
+        "title": "ClipOut",
+        "type": "object"
+      },
       "DecisionEvent": {
         "description": "Single video or series, and why.",
         "properties": {
@@ -334,6 +426,7 @@
         "enum": [
           "analyze_topic",
           "write_script",
+          "voiceover",
           "render"
         ],
         "title": "JobKind",
@@ -1036,6 +1129,10 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "in_review": {
+            "title": "In Review",
+            "type": "boolean"
+          },
           "job": {
             "anyOf": [
               {
@@ -1083,6 +1180,7 @@
           "job",
           "scenes",
           "can_edit",
+          "in_review",
           "revisions_left",
           "review_note"
         ],
@@ -1624,7 +1722,7 @@
         "type": "object"
       },
       "VideoStages": {
-        "description": "Where each stage of the video is. Only the script runs for real so far (M6).",
+        "description": "Where each stage of the video is. The script and voiceover run for real so far (M7).",
         "properties": {
           "render": {
             "$ref": "#/components/schemas/Status",
@@ -1679,6 +1777,10 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "voice_status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "not_started"
           }
         },
         "required": [
@@ -1689,6 +1791,174 @@
           "plan"
         ],
         "title": "VideoSummary",
+        "type": "object"
+      },
+      "VoiceProvider": {
+        "enum": [
+          "kokoro",
+          "qwen_clone"
+        ],
+        "title": "VoiceProvider",
+        "type": "string"
+      },
+      "VoiceScene": {
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClipOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "scene_id": {
+            "format": "uuid",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "word_count": {
+            "title": "Word Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scene_id",
+          "position",
+          "title",
+          "word_count",
+          "clip"
+        ],
+        "title": "VoiceScene",
+        "type": "object"
+      },
+      "VoiceSettings": {
+        "description": "How a video's narration is spoken. Saved on the video; each clip records what it used.",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/VoiceProvider",
+            "default": "kokoro"
+          },
+          "scene_gap_ms": {
+            "default": 400,
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Scene Gap Ms",
+            "type": "integer"
+          },
+          "speed": {
+            "default": 1.0,
+            "maximum": 1.2,
+            "minimum": 0.8,
+            "title": "Speed",
+            "type": "number"
+          },
+          "voice": {
+            "default": "af_heart",
+            "pattern": "^[a-z]{2}_[a-z]+$",
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "title": "VoiceSettings",
+        "type": "object"
+      },
+      "VoiceoverView": {
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "script_approved": {
+            "title": "Script Approved",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/VoiceSettings"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "to_make": {
+            "title": "To Make",
+            "type": "integer"
+          },
+          "video_id": {
+            "format": "uuid",
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "status",
+          "job",
+          "settings",
+          "scenes",
+          "script_approved",
+          "to_make"
+        ],
+        "title": "VoiceoverView",
+        "type": "object"
+      },
+      "WordTiming": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "heard",
+              "tts",
+              "guess"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "word": {
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "word",
+          "start",
+          "end",
+          "source"
+        ],
+        "title": "WordTiming",
         "type": "object"
       },
       "WorkerStatus": {
@@ -2224,7 +2494,7 @@
     },
     "/videos/{video_id}/scenes/{scene_id}": {
       "patch": {
-        "description": "Save an edit while the script waits for review. A new narration gets a new hash, so only\nthis scene's voiceover clip and render go stale.",
+        "description": "Save an edit while the script waits for review, or once it's approved. A new narration\ngets a new hash, so only this scene's voiceover clip and render go stale.",
         "operationId": "edit_scene_videos__video_id__scenes__scene_id__patch",
         "parameters": [
           {
@@ -2434,6 +2704,154 @@
         "summary": "Review Script",
         "tags": [
           "videos"
+        ]
+      }
+    },
+    "/videos/{video_id}/voiceover": {
+      "get": {
+        "operationId": "get_voiceover_videos__video_id__voiceover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceoverView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Voiceover",
+        "tags": [
+          "voiceover"
+        ]
+      },
+      "post": {
+        "description": "Make the clips that are missing, stale or failed. Clips that still match are kept.",
+        "operationId": "make_voiceover_videos__video_id__voiceover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceoverView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Voiceover",
+        "tags": [
+          "voiceover"
+        ]
+      }
+    },
+    "/videos/{video_id}/voiceover/settings": {
+      "put": {
+        "description": "Save how the narration is spoken. A new voice or speed makes every clip stale.",
+        "operationId": "save_voice_settings_videos__video_id__voiceover_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceoverView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Voice Settings",
+        "tags": [
+          "voiceover"
         ]
       }
     },

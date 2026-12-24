@@ -10,16 +10,29 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from api.db.models import Fact, Job, JobKind, Scene, Source, SourceKind, Topic, Verdict, Video
-from api.jobs import answer_review, start_job
+from api.db.models import (
+    Fact,
+    Job,
+    JobKind,
+    Scene,
+    Source,
+    SourceKind,
+    Topic,
+    Verdict,
+    Video,
+    VoiceProvider,
+)
+from api.jobs import answer_review, latest_video_job, start_job
 from api.status import Status
 from graph.checkpointer import open_checkpointer
 from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import first_draft
 from research.tests.fakes import FakeResearch
+from voice.tests.fakes import FakeVoice
 from workers import runner
 from workers.context import Services
 from workers.queue import connect_redis
+from workers.tests.fakes import MemoryStore
 
 pytestmark = [pytest.mark.db, pytest.mark.redis, pytest.mark.anyio]
 
@@ -44,8 +57,16 @@ def models() -> ScriptedModels:
 
 @pytest.fixture
 async def services(database_url: str, models: ScriptedModels) -> AsyncIterator[Services]:
+    voice = FakeVoice()
     async with open_checkpointer(database_url) as checkpointer:
-        yield Services(checkpointer=checkpointer, models=models, research=FakeResearch())
+        yield Services(
+            checkpointer=checkpointer,
+            models=models,
+            research=FakeResearch(),
+            media=MemoryStore(),
+            voices={VoiceProvider.KOKORO: voice},
+            transcriber=voice,
+        )
 
 
 async def no_wait(_seconds: float) -> None:
@@ -168,6 +189,9 @@ async def test_approving_finishes_with_the_reviewers_edits(
     saved = await scenes(sessionmaker, video)
     assert [(s.narration, s.status) for s in saved][0] == ("My own words.", Status.DONE)
     assert "review" not in job.params
+    async with sessionmaker() as session:
+        voiceover = await latest_video_job(session, video.id, JobKind.VOICEOVER)
+    assert voiceover is not None and voiceover.status == Status.NOT_STARTED  # queued next
 
 
 async def test_requested_changes_write_a_new_draft_for_review(

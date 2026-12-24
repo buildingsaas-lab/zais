@@ -38,9 +38,9 @@ research pack; each video owns its scenes, audio clips, renders and repurposed a
 
 ```
 web/          Next.js app (routes below), components/ui = shadcn, lib/api.ts = typed client
-api/          FastAPI: routers/ (topics, videos, jobs, assets), schemas/ (API models), status.py (shared
-              Status enum), db/ (models/, session.py, migrations/), jobs.py (start/cancel/resume),
-              deps.py, openapi.py
+api/          FastAPI: routers/ (topics, videos, voiceover, jobs, assets), schemas/ (API models), status.py
+              (shared Status enum), db/ (models/, session.py, migrations/), jobs.py (start/cancel/resume),
+              voiceover.py (which clips are stale), storage.py (MediaStore, S3), deps.py, openapi.py
 graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py (topic analysis), script_graph.py (script +
               review), script_text.py, nodes/ (one file per node), prompts/
               (versioned .md + loader), llm.py (model per node, structured output + retries),
@@ -48,8 +48,9 @@ graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py (topic analys
 research/     search.py (SearchProvider, SearXNG), fetch.py, github.py, papers.py, chunks.py, store.py
               (SourceStore, pgvector), researcher.py (what graph nodes call), tools.py (LangChain tools)
 library/      ingest.py, describe.py, search.py (search_library) for the media library
-voice/        style_guide.md (my voice, read by the script writer), style.py (loads it); tts.py (TTSProvider,
-              KokoroTTS, QwenCloneTTS) and timestamps.py come with M7
+voice/        style_guide.md (my voice, read by the script writer), style.py (loads it), tts.py (TTSProvider,
+              KokoroTTS; QwenCloneTTS later), transcribe.py (faster-whisper), timestamps.py (word timings
+              aligned to the script); tests/fakes.py = FakeVoice
 render/       renderer.py (interface), hyperframes_backend.py, remotion_backend.py, templates/
 repurpose/    shorts.py, platforms.py (limits per platform)
 workers/      queue.py (Redis Stream queue), events.py (per-job event streams, SSE source), worker.py
@@ -78,12 +79,14 @@ Keep this list accurate. Run everything from the repo root.
 - Tests: `make test` → `uv run pytest` · `pnpm --dir web test` (placeholder until the first web test).
   Tests marked `db` or `redis` need `make infra`; they skip with a reason when it is down.
   Tests marked `llm` call local Ollama and are opt-in: `uv run pytest -m llm`.
+  Tests marked `tts` run Kokoro and faster-whisper on the CPU and are opt-in: `uv run pytest -m tts`.
 - Lint/format/types: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `uv run mypy` (strict, `api/`, `graph/`, `workers/`) · `pnpm --dir web lint` · `pnpm --dir web typecheck`
 - Format (write): `uv run ruff format .`
 - Web build: `pnpm --dir web build`
 - Local models: `ollama pull qwen3:8b` and `ollama pull qwen3-embedding:0.6b` (Ollama at `OLLAMA_URL`; model per
   node via `MODEL_ANALYZE`, `MODEL_RESEARCH`, `MODEL_FACT_CHECK`, `MODEL_PLAN`, `MODEL_SCRIPT`; embeddings via
-  `MODEL_EMBED`)
+  `MODEL_EMBED`). Voiceover: Kokoro-82M and faster-whisper (`WHISPER_MODEL`, default `small.en`) download from
+  Hugging Face on first use; needs `brew install espeak-ng ffmpeg`
 
 Not set up yet (add when the package exists):
 - Evals: `uv run python -m evals.run_evals`
