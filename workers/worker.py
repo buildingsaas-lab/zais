@@ -5,6 +5,7 @@ import logging
 import socket
 from collections.abc import Awaitable, Callable
 
+import httpx
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -14,6 +15,10 @@ from api.db.session import make_engine, make_sessionmaker
 from graph.checkpointer import open_checkpointer
 from graph.llm import ConfiguredModels
 from graph.tracing import configure_tracing
+from research.fetch import TIMEOUT_SECONDS, web_client
+from research.researcher import LiveResearch
+from research.search import SearxngSearch
+from research.store import SourceStore
 from workers import heartbeat, queue
 from workers.context import Services
 from workers.runner import run_job
@@ -31,15 +36,33 @@ async def main() -> None:
     redis = queue.connect_redis(settings.redis_url)
     name = f"worker-{socket.gethostname()}"
     models = ConfiguredModels(
-        by_node={"assess_topic": settings.model_analyze}, ollama_url=settings.ollama_url
+        by_node={
+            "assess_topic": settings.model_analyze,
+            "plan_research": settings.model_plan,
+            "research_worker": settings.model_research,
+            "fact_check": settings.model_fact_check,
+            "plan_episodes": settings.model_plan,
+        },
+        embed=settings.model_embed,
+        ollama_url=settings.ollama_url,
     )
     if configure_tracing(settings.langsmith_api_key, settings.langsmith_project):
         log.info("LangSmith tracing on (project %s)", settings.langsmith_project)
 
     beating = asyncio.create_task(heartbeat.keep_beating(redis, name))
     try:
-        async with open_checkpointer(settings.database_url) as checkpointer:
-            services = Services(checkpointer=checkpointer, models=models)
+        async with (
+            open_checkpointer(settings.database_url) as checkpointer,
+            web_client() as web,
+            httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as local,
+        ):
+            research = LiveResearch(
+                client=web,
+                search=SearxngSearch(local, settings.searxng_url),
+                store=SourceStore(sessionmaker, models.embeddings()),
+                github_token=settings.github_token,
+            )
+            services = Services(checkpointer=checkpointer, models=models, research=research)
 
             async def process(queued: queue.QueuedJob) -> None:
                 log.info("Running job %s", queued.job_id)

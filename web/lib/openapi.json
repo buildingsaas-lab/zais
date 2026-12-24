@@ -509,6 +509,160 @@
         "title": "RenderDemoCreate",
         "type": "object"
       },
+      "ResearchFact": {
+        "properties": {
+          "check_round": {
+            "title": "Check Round",
+            "type": "integer"
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "verdict_reason": {
+            "title": "Verdict Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "kind",
+          "question",
+          "claim",
+          "source_id",
+          "verdict",
+          "verdict_reason",
+          "check_round"
+        ],
+        "title": "ResearchFact",
+        "type": "object"
+      },
+      "ResearchPack": {
+        "properties": {
+          "fact_check_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Check Note"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "topic_id": {
+            "format": "uuid",
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "fact_check_note",
+          "sources",
+          "facts"
+        ],
+        "title": "ResearchPack",
+        "type": "object"
+      },
+      "ResearchSource": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "url"
+        ],
+        "title": "ResearchSource",
+        "type": "object"
+      },
+      "ResearchSummary": {
+        "description": "Counts for the topic page's research card.",
+        "properties": {
+          "facts": {
+            "title": "Facts",
+            "type": "integer"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "sources": {
+            "title": "Sources",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "facts",
+          "sources",
+          "flagged"
+        ],
+        "title": "ResearchSummary",
+        "type": "object"
+      },
       "ResearchTotalsEvent": {
         "properties": {
           "at": {
@@ -582,6 +736,16 @@
         ],
         "title": "ResearchWorkerEvent",
         "type": "object"
+      },
+      "SourceKind": {
+        "enum": [
+          "web",
+          "docs",
+          "github",
+          "paper"
+        ],
+        "title": "SourceKind",
+        "type": "string"
       },
       "Status": {
         "description": "The one status vocabulary for every stage, shared by the DB, the API and the web app.\n\nThe web app gets it as a generated type from the OpenAPI schema (`web/lib/api-types.ts`).",
@@ -772,6 +936,17 @@
               }
             ]
           },
+          "fact_check_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Check Note"
+          },
           "format": {
             "anyOf": [
               {
@@ -786,6 +961,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "research": {
+            "$ref": "#/components/schemas/ResearchSummary",
+            "default": {
+              "facts": 0,
+              "flagged": 0,
+              "sources": 0
+            }
           },
           "status": {
             "$ref": "#/components/schemas/Status"
@@ -802,6 +985,11 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "video_count": {
+            "default": 0,
+            "title": "Video Count",
+            "type": "integer"
           },
           "videos": {
             "items": {
@@ -821,8 +1009,11 @@
           "format",
           "created_at",
           "updated_at",
+          "video_count",
           "videos",
           "decision",
+          "research",
+          "fact_check_note",
           "analysis_job_id"
         ],
         "title": "TopicDetail",
@@ -881,6 +1072,11 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "video_count": {
+            "default": 0,
+            "title": "Video Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -979,6 +1175,40 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "Verdict": {
+        "enum": [
+          "supported",
+          "disputed",
+          "unsourced"
+        ],
+        "title": "Verdict",
+        "type": "string"
+      },
+      "VideoPlan": {
+        "description": "What the episode plan says a video covers.",
+        "properties": {
+          "outcomes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "outline": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcomes",
+          "outline"
+        ],
+        "title": "VideoPlan",
+        "type": "object"
+      },
       "VideoSummary": {
         "properties": {
           "episode": {
@@ -989,6 +1219,16 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/Status"
@@ -1002,7 +1242,8 @@
           "id",
           "episode",
           "title",
-          "status"
+          "status",
+          "plan"
         ],
         "title": "VideoSummary",
         "type": "object"
@@ -1442,6 +1683,53 @@
         "summary": "Get Topic",
         "tags": [
           "topics"
+        ]
+      }
+    },
+    "/topics/{topic_id}/research": {
+      "get": {
+        "description": "The topic's research pack: every source read, and every fact with its check verdict.",
+        "operationId": "get_research_topics__topic_id__research_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "topic_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Topic Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchPack"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Topic not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Research",
+        "tags": [
+          "research"
         ]
       }
     },

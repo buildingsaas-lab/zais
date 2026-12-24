@@ -3,17 +3,27 @@ from typing import Any
 
 import psycopg
 import pytest
+from pydantic import BaseModel
 from redis.asyncio import Redis
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from api.db.models import Job, JobKind, Topic
-from api.db.session import make_engine, make_sessionmaker
+from api.db.models import EMBEDDING_SIZE, Fact, Job, JobKind, Topic, TopicSource, Video
 from api.jobs import resume_job, start_job
-from api.schemas.jobs import DecisionEvent, JobEvent, LogEvent, RenderAttemptEvent, StepEvent
+from api.schemas.jobs import (
+    DecisionEvent,
+    JobEvent,
+    LogEvent,
+    RenderAttemptEvent,
+    ResearchTotalsEvent,
+    StepEvent,
+)
 from api.status import Status
 from graph.checkpointer import open_checkpointer
 from graph.tests.fakes import ScriptedModels
-from graph.tests.samples import SERIES
+from graph.tests.samples import SERIES, episode_plan, extracted, research_plan, verdicts
+from research.store import SourceStore
+from research.tests.fakes import FakeResearch, WordEmbeddings
 from workers import events, runner
 from workers.context import JobContext, Services
 from workers.queue import connect_redis
@@ -27,15 +37,6 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture
-async def sessionmaker(
-    database_url: str, db: psycopg.Connection
-) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = make_engine(database_url)
-    yield make_sessionmaker(engine)
-    await engine.dispose()
-
-
-@pytest.fixture
 async def redis(redis_url: str) -> AsyncIterator[Redis]:
     client = connect_redis(redis_url)
     yield client
@@ -44,14 +45,26 @@ async def redis(redis_url: str) -> AsyncIterator[Redis]:
 
 @pytest.fixture
 def models() -> ScriptedModels:
-    # Priced like a cloud model, so a small budget can run out: 10k in + 1k out = $0.045.
-    return ScriptedModels([SERIES], model="demo-cloud", tokens_per_reply=(10_000, 1_000))
+    """A whole analysis of a 3-video series: 6 LLM calls. Priced like a cloud model, so a small
+    budget can run out: 10k in + 1k out = $0.045 a call."""
+    replies: list[BaseModel | str] = [
+        SERIES,
+        research_plan("web", "docs"),
+        extracted(1, 2),
+        extracted(1, 2),
+        verdicts("supported", "supported", "supported", "supported"),
+        episode_plan(3),
+    ]
+    return ScriptedModels(replies, model="demo-cloud", tokens_per_reply=(10_000, 1_000))
 
 
 @pytest.fixture
-async def services(database_url: str, models: ScriptedModels) -> AsyncIterator[Services]:
+async def services(
+    database_url: str, models: ScriptedModels, sessionmaker: async_sessionmaker[AsyncSession]
+) -> AsyncIterator[Services]:
+    store = SourceStore(sessionmaker, WordEmbeddings(EMBEDDING_SIZE))
     async with open_checkpointer(database_url) as checkpointer:
-        yield Services(checkpointer=checkpointer, models=models)
+        yield Services(checkpointer=checkpointer, models=models, research=FakeResearch(store=store))
 
 
 async def no_wait(_seconds: float) -> None:
@@ -93,26 +106,45 @@ def log_titles(job_events: list[JobEvent]) -> list[str]:
     return [event.title for event in job_events if isinstance(event, LogEvent)]
 
 
-async def test_analysis_decides_the_format_and_saves_it_on_the_topic(
+async def test_analysis_decides_researches_and_plans_the_topic(
     sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, services: Services
 ) -> None:
     job = await run(await new_job(sessionmaker, redis), sessionmaker, redis, services)
 
     assert (job.status, job.stop_reason, job.progress) == (Status.DONE, "done", 1)
-    assert (job.input_tokens, job.output_tokens) == (10_000, 1_000)
-    assert job.cost_usd == pytest.approx(0.045)
+    assert (job.input_tokens, job.output_tokens) == (60_000, 6_000)
+    assert job.cost_usd == pytest.approx(0.27)
 
     job_events = await sent(redis, job)
     assert events.is_final(job_events[-1])
     decision = next(e for e in job_events if isinstance(e, DecisionEvent))
     assert (decision.format, decision.videos, len(decision.signals)) == ("series", 3, 4)
-    steps = [(e.step, e.status) for e in job_events if isinstance(e, StepEvent)]
-    assert steps == [("analyze", Status.RUNNING), ("analyze", Status.DONE)]
+    steps = [e.step for e in job_events if isinstance(e, StepEvent) and e.status == Status.DONE]
+    assert steps == ["analyze", "research", "fact_check", "plan"]
+    totals = [e for e in job_events if isinstance(e, ResearchTotalsEvent)]
+    assert (totals[-1].sources, totals[-1].facts) == (4, 4)
 
     async with sessionmaker() as session:
         topic = await session.get(Topic, job.topic_id)
         assert topic is not None and topic.decision is not None
         assert (topic.format, topic.decision["videos"]) == ("series", 3)
+        assert topic.fact_check_note == "All 4 facts supported in round 1"
+        facts = (await session.scalars(select(Fact).order_by(Fact.position))).all()
+        assert [(f.position, f.verdict, f.source_id is not None) for f in facts] == [
+            (n, "supported", True) for n in range(1, 5)
+        ]
+        linked = await session.scalar(select(func.count()).select_from(TopicSource))
+        assert linked == 4
+        videos = (await session.scalars(select(Video).order_by(Video.episode))).all()
+        assert [(v.episode, v.title) for v in videos] == [
+            (1, "Video 1"),
+            (2, "Video 2"),
+            (3, "Video 3"),
+        ]
+        assert videos[0].plan == {
+            "outcomes": ["Do thing 1"],
+            "outline": ["Intro", "Build", "Recap"],
+        }
 
 
 async def test_over_budget_pauses_then_resumes_from_the_checkpoint(
@@ -138,7 +170,7 @@ async def test_over_budget_pauses_then_resumes_from_the_checkpoint(
     job = await run(job, sessionmaker, redis, services)
 
     assert (job.status, job.stop_reason) == (Status.DONE, "done")
-    assert len(models.calls) == 1, "a resumed job must not ask the model again"
+    assert len(models.calls) == 6, "a resumed job must not ask the model again"
     titles = log_titles(await sent(redis, job))
     assert len(titles) == len(set(titles)), "a resumed job must not redo finished steps"
 
