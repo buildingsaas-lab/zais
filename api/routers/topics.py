@@ -23,7 +23,13 @@ async def create_topic(
     body: TopicCreate, request: Request, session: Session, redis: RedisClient
 ) -> TopicDetail:
     """Save the topic and start analysing it; follow along with `analysis_job_id`."""
-    topic = Topic(title=body.title, brief=body.brief, videos=[])
+    topic = Topic(
+        title=body.title,
+        brief=body.brief,
+        audience=body.audience,
+        target_minutes=body.target_minutes,
+        videos=[],
+    )
     session.add(topic)
     await session.commit()
     budget = body.budget_usd or request.app.state.settings.job_budget_usd

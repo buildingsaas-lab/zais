@@ -1,10 +1,17 @@
 import uuid
+from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from api.db.base import Base, IdMixin, TimestampMixin, status_column
+from api.db.base import Base, IdMixin, TimestampMixin, enum_type, status_column
 from api.status import Status
+
+
+class TopicFormat(StrEnum):
+    SINGLE = "single"
+    SERIES = "series"
 
 
 class Topic(IdMixin, TimestampMixin, Base):
@@ -15,6 +22,14 @@ class Topic(IdMixin, TimestampMixin, Base):
     title: Mapped[str]
     brief: Mapped[str] = mapped_column(default="", server_default="")
     status: Mapped[Status] = status_column()
+    # What the person asked for.
+    audience: Mapped[str] = mapped_column(
+        String(100), default="Intermediate devs", server_default="Intermediate devs"
+    )
+    target_minutes: Mapped[int] = mapped_column(default=25, server_default="25")
+    # What the topic analysis decided (None until it has run): format, and the scored rubric.
+    format: Mapped[TopicFormat | None] = mapped_column(enum_type(TopicFormat, "topic_format"))
+    decision: Mapped[dict[str, Any] | None]
 
     videos: Mapped[list["Video"]] = relationship(
         back_populates="topic", cascade="all, delete-orphan", order_by="Video.episode"

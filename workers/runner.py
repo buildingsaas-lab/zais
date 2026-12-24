@@ -12,8 +12,8 @@ from api.db.models import Job, JobKind, StopReason
 from api.schemas.jobs import JobStateEvent
 from api.status import Status
 from workers import events
-from workers.context import Cancelled, JobContext, OverBudget, Pause
-from workers.jobs.analyze_demo import analyze_demo
+from workers.context import Cancelled, JobContext, OverBudget, Pause, Services
+from workers.jobs.analyze_topic import analyze_topic
 from workers.jobs.render_demo import render_demo
 
 log = logging.getLogger(__name__)
@@ -21,12 +21,14 @@ log = logging.getLogger(__name__)
 Handler = Callable[[JobContext], Awaitable[None]]
 
 HANDLERS: dict[JobKind, Handler] = {
-    JobKind.ANALYZE_TOPIC: analyze_demo,
+    JobKind.ANALYZE_TOPIC: analyze_topic,
     JobKind.RENDER: render_demo,
 }
 
 # A job is picked up while queued, or again after a worker stopped mid-run.
 RUNNABLE = {Status.NOT_STARTED, Status.RUNNING}
+# Media work needs the memory a loaded LLM holds: one local model at a time (CLAUDE.md).
+MEDIA_KINDS = {JobKind.RENDER}
 
 
 async def run_job(
@@ -34,6 +36,7 @@ async def run_job(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     pause: Pause,
+    services: Services,
 ) -> None:
     async with sessionmaker() as session:
         job = await session.get(Job, job_id)
@@ -47,7 +50,9 @@ async def run_job(
         await _send_state(redis, job, "Resumed" if is_resume else "Started")
 
         try:
-            await HANDLERS[job.kind](JobContext(job, session, redis, pause))
+            if job.kind in MEDIA_KINDS:
+                await services.models.unload()
+            await HANDLERS[job.kind](JobContext(job, session, redis, pause, services))
         except Cancelled:
             await _stop(session, redis, job, Status.FAILED, StopReason.CANCELLED, "Cancelled")
         except OverBudget:

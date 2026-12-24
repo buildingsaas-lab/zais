@@ -6,13 +6,16 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from api.db.models import Job, JobKind
+from api.db.models import Job, JobKind, Topic
 from api.db.session import make_engine, make_sessionmaker
 from api.jobs import resume_job, start_job
-from api.schemas.jobs import JobEvent, LogEvent, RenderAttemptEvent, StepEvent
+from api.schemas.jobs import DecisionEvent, JobEvent, LogEvent, RenderAttemptEvent, StepEvent
 from api.status import Status
+from graph.checkpointer import open_checkpointer
+from graph.tests.fakes import ScriptedModels
+from graph.tests.samples import SERIES
 from workers import events, runner
-from workers.context import JobContext
+from workers.context import JobContext, Services
 from workers.queue import connect_redis
 
 pytestmark = [pytest.mark.db, pytest.mark.redis, pytest.mark.anyio]
@@ -39,6 +42,18 @@ async def redis(redis_url: str) -> AsyncIterator[Redis]:
     await client.aclose()
 
 
+@pytest.fixture
+def models() -> ScriptedModels:
+    # Priced like a cloud model, so a small budget can run out: 10k in + 1k out = $0.045.
+    return ScriptedModels([SERIES], model="demo-cloud", tokens_per_reply=(10_000, 1_000))
+
+
+@pytest.fixture
+async def services(database_url: str, models: ScriptedModels) -> AsyncIterator[Services]:
+    async with open_checkpointer(database_url) as checkpointer:
+        yield Services(checkpointer=checkpointer, models=models)
+
+
 async def no_wait(_seconds: float) -> None:
     """Dummy jobs pause between moments; tests don't."""
 
@@ -51,11 +66,19 @@ async def new_job(
     **params: Any,
 ) -> Job:
     async with sessionmaker() as session:
-        return await start_job(session, redis, kind, budget_usd, params=params)
+        topic = Topic(title="LangGraph human-in-the-loop", target_minutes=25, videos=[])
+        session.add(topic)
+        await session.commit()
+        return await start_job(session, redis, kind, budget_usd, topic.id, params=params)
 
 
-async def run(job: Job, sessionmaker: async_sessionmaker[AsyncSession], redis: Redis) -> Job:
-    await runner.run_job(job.id, sessionmaker, redis, pause=no_wait)
+async def run(
+    job: Job,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+) -> Job:
+    await runner.run_job(job.id, sessionmaker, redis, no_wait, services)
     async with sessionmaker() as session:
         saved = await session.get(Job, job.id)
         assert saved is not None
@@ -70,58 +93,74 @@ def log_titles(job_events: list[JobEvent]) -> list[str]:
     return [event.title for event in job_events if isinstance(event, LogEvent)]
 
 
-async def test_analysis_runs_to_done(
-    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis
+async def test_analysis_decides_the_format_and_saves_it_on_the_topic(
+    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, services: Services
 ) -> None:
-    job = await run(await new_job(sessionmaker, redis), sessionmaker, redis)
+    job = await run(await new_job(sessionmaker, redis), sessionmaker, redis, services)
 
     assert (job.status, job.stop_reason, job.progress) == (Status.DONE, "done", 1)
-    assert job.started_at and job.finished_at
-    assert 0.3 < job.cost_usd < 1  # priced from the demo model's token usage
-    assert job.input_tokens > 0 and job.output_tokens > 0
+    assert (job.input_tokens, job.output_tokens) == (10_000, 1_000)
+    assert job.cost_usd == pytest.approx(0.045)
 
     job_events = await sent(redis, job)
     assert events.is_final(job_events[-1])
+    decision = next(e for e in job_events if isinstance(e, DecisionEvent))
+    assert (decision.format, decision.videos, len(decision.signals)) == ("series", 3, 4)
     steps = [(e.step, e.status) for e in job_events if isinstance(e, StepEvent)]
-    assert steps[-1] == ("plan", Status.NEEDS_YOU)
+    assert steps == [("analyze", Status.RUNNING), ("analyze", Status.DONE)]
+
+    async with sessionmaker() as session:
+        topic = await session.get(Topic, job.topic_id)
+        assert topic is not None and topic.decision is not None
+        assert (topic.format, topic.decision["videos"]) == ("series", 3)
 
 
-async def test_over_budget_pauses_then_resumes_without_repeating_steps(
-    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis
+async def test_over_budget_pauses_then_resumes_from_the_checkpoint(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    models: ScriptedModels,
 ) -> None:
-    job = await run(await new_job(sessionmaker, redis, budget_usd=0.05), sessionmaker, redis)
+    job = await new_job(sessionmaker, redis, budget_usd=0.01)
+    job = await run(job, sessionmaker, redis, services)
 
-    assert (job.status, job.stop_reason) == (Status.NEEDS_YOU, "over_budget")
+    assert (job.status, job.stop_reason, job.step) == (
+        Status.NEEDS_YOU,
+        "over_budget",
+        "assess_topic",
+    )
     assert job.finished_at is None
-    assert job.cost_usd > 0.05
-    paused_at = job.step
 
     async with sessionmaker() as session:
         saved = await session.get(Job, job.id)
         assert saved is not None
         await resume_job(session, redis, saved, budget_usd=5)
-    job = await run(job, sessionmaker, redis)
+    job = await run(job, sessionmaker, redis, services)
 
     assert (job.status, job.stop_reason) == (Status.DONE, "done")
+    assert len(models.calls) == 1, "a resumed job must not ask the model again"
     titles = log_titles(await sent(redis, job))
     assert len(titles) == len(set(titles)), "a resumed job must not redo finished steps"
-    assert paused_at in {"plan_questions", "web_search"}
 
 
 async def test_cancel_stops_the_job_at_its_next_step(
-    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, db: psycopg.Connection
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    db: psycopg.Connection,
 ) -> None:
     job = await new_job(sessionmaker, redis)
     db.execute("UPDATE jobs SET cancel_requested = true WHERE id = %s", (job.id,))
 
-    job = await run(job, sessionmaker, redis)
+    job = await run(job, sessionmaker, redis, services)
 
-    assert (job.status, job.stop_reason, job.step) == (Status.FAILED, "cancelled", "start")
+    assert (job.status, job.stop_reason, job.step) == (Status.FAILED, "cancelled", "assess_topic")
 
 
 async def test_a_crashing_handler_fails_the_job_with_its_error(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
+    services: Services,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def broken(_ctx: JobContext) -> None:
@@ -129,29 +168,36 @@ async def test_a_crashing_handler_fails_the_job_with_its_error(
 
     monkeypatch.setitem(runner.HANDLERS, JobKind.RENDER, broken)
 
-    job = await run(await new_job(sessionmaker, redis, JobKind.RENDER), sessionmaker, redis)
+    job = await new_job(sessionmaker, redis, JobKind.RENDER)
+    job = await run(job, sessionmaker, redis, services)
 
     assert (job.status, job.stop_reason) == (Status.FAILED, "error")
     assert job.error == "frame grabber crashed"
 
 
 async def test_a_job_that_is_not_runnable_is_skipped(
-    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, db: psycopg.Connection
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    db: psycopg.Connection,
 ) -> None:
     job = await new_job(sessionmaker, redis)
     db.execute("UPDATE jobs SET status = 'failed' WHERE id = %s", (job.id,))
 
-    await run(job, sessionmaker, redis)
+    await run(job, sessionmaker, redis, services)
 
     assert len(await sent(redis, job)) == 1  # just "Queued"
 
 
 async def test_render_critic_passes_on_the_second_try(
-    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    models: ScriptedModels,
 ) -> None:
     job = await new_job(sessionmaker, redis, JobKind.RENDER, scene_position=4)
 
-    job = await run(job, sessionmaker, redis)
+    job = await run(job, sessionmaker, redis, services)
 
     job_events = await sent(redis, job)
     attempts = [e for e in job_events if isinstance(e, RenderAttemptEvent)]
@@ -161,3 +207,4 @@ async def test_render_critic_passes_on_the_second_try(
     ]
     assert log_titles(job_events)[-1] == "Try 2 passed"
     assert job.status == Status.DONE
+    assert models.unloaded == 1, "the LLM is unloaded before media work"

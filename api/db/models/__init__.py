@@ -3,7 +3,7 @@
 from api.db.models.jobs import Job, JobKind, StopReason
 from api.db.models.library import AssetUsage, CueRole, LibraryAsset, LibraryKind
 from api.db.models.media import Asset, Clip, Platform, Render, RenderBackend, VoiceProvider
-from api.db.models.topics import Scene, Topic, Video
+from api.db.models.topics import Scene, Topic, TopicFormat, Video
 
 __all__ = [
     "Asset",
@@ -20,6 +20,7 @@ __all__ = [
     "Scene",
     "StopReason",
     "Topic",
+    "TopicFormat",
     "Video",
     "VoiceProvider",
 ]

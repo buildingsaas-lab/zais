@@ -37,7 +37,8 @@ def db(database_url: str) -> Iterator[psycopg.Connection]:
         yield connection
         tables = connection.execute(
             "SELECT tablename FROM pg_tables "
-            "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+            "WHERE schemaname = 'public' "
+            "AND tablename NOT IN ('alembic_version', 'checkpoint_migrations')"
         ).fetchall()
         names = ", ".join(f'"{name}"' for (name,) in tables)
         connection.execute(f"TRUNCATE {names} CASCADE")

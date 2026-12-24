@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     # Spend limit for one job, in dollars; a job pauses and asks once it passes this.
     job_budget_usd: float = 1.00
 
+    # Models, per graph node, as `provider:model` (see graph/llm.py).
+    model_analyze: str = "ollama:qwen3:8b"
+    ollama_url: str = "http://localhost:11434"
+
+    # LangSmith tracing: on when a key is set.
+    langsmith_api_key: str = ""
+    langsmith_project: str = "zais"
+
 
 @lru_cache
 def get_settings() -> Settings:
