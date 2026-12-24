@@ -1,6 +1,9 @@
 """What model calls cost. Every model a job uses must be priced here, so nothing runs unpriced."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+
+from graph.schemas import TokenUsage
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,17 @@ class Usage:
     model: str
     input_tokens: int
     output_tokens: int
+
+    @classmethod
+    def total(cls, usages: Sequence[TokenUsage]) -> "Usage | None":
+        """All the tokens a graph node used: some nodes make several LLM calls (one model)."""
+        if not usages:
+            return None
+        return cls(
+            usages[0].model,
+            sum(usage.input_tokens for usage in usages),
+            sum(usage.output_tokens for usage in usages),
+        )
 
     @property
     def cost_usd(self) -> float:

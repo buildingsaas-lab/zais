@@ -112,16 +112,4 @@ async def _finished(ctx: JobContext, research: Research, updates: dict[str, Any]
             await ctx.send(totals)
         if not cached:
             progress = research.progress() if node == "research_worker" else NODE_PROGRESS[node]
-            await ctx.checkpoint(node, progress, _usage(update))
-
-
-def _usage(update: TopicUpdate) -> Usage | None:
-    """All the tokens a node used (some nodes make several LLM calls)."""
-    usages = update.get("usage", [])
-    if not usages:
-        return None
-    return Usage(
-        usages[0].model,
-        sum(u.input_tokens for u in usages),
-        sum(u.output_tokens for u in usages),
-    )
+            await ctx.checkpoint(node, progress, Usage.total(update.get("usage", [])))

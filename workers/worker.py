@@ -42,6 +42,8 @@ async def main() -> None:
             "research_worker": settings.model_research,
             "fact_check": settings.model_fact_check,
             "plan_episodes": settings.model_plan,
+            "write_script": settings.model_script,
+            "check_coverage": settings.model_fact_check,
         },
         embed=settings.model_embed,
         ollama_url=settings.ollama_url,

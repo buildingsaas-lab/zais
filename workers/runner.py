@@ -12,9 +12,10 @@ from api.db.models import Job, JobKind, StopReason
 from api.schemas.jobs import JobStateEvent
 from api.status import Status
 from workers import events
-from workers.context import Cancelled, JobContext, OverBudget, Pause, Services
+from workers.context import Cancelled, JobContext, NeedsReview, OverBudget, Pause, Services
 from workers.jobs.analyze_topic import analyze_topic
 from workers.jobs.render_demo import render_demo
+from workers.jobs.write_script import write_script
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ Handler = Callable[[JobContext], Awaitable[None]]
 
 HANDLERS: dict[JobKind, Handler] = {
     JobKind.ANALYZE_TOPIC: analyze_topic,
+    JobKind.WRITE_SCRIPT: write_script,
     JobKind.RENDER: render_demo,
 }
 
@@ -55,6 +57,10 @@ async def run_job(
             await HANDLERS[job.kind](JobContext(job, session, redis, pause, services))
         except Cancelled:
             await _stop(session, redis, job, Status.FAILED, StopReason.CANCELLED, "Cancelled")
+        except NeedsReview:
+            await _stop(
+                session, redis, job, Status.NEEDS_YOU, StopReason.REVIEW, "Waiting for your review"
+            )
         except OverBudget:
             spent = f"Spent ${job.cost_usd:.2f} of the ${job.budget_usd:.2f} budget"
             await _stop(session, redis, job, Status.NEEDS_YOU, StopReason.OVER_BUDGET, spent)
