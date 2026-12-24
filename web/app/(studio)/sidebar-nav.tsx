@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { StatusDot } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -32,9 +32,23 @@ export type NavVideo = {
 export type NavTopic = { id: string; title: string; href: string; videos: NavVideo[] };
 export type NavLink = { label: string; href: string };
 
+// The current path is request data: each list is prerendered with nothing active (the Suspense
+// fallback), then shows the active link once the path is known.
+
 /** Plain links (All topics, Voice + style, Settings), marked active by the current path. */
 export function NavLinks({ links }: { links: NavLink[] }) {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<NavLinkList links={links} pathname={null} />}>
+      <CurrentNavLinks links={links} />
+    </Suspense>
+  );
+}
+
+function CurrentNavLinks({ links }: { links: NavLink[] }) {
+  return <NavLinkList links={links} pathname={usePathname()} />;
+}
+
+function NavLinkList({ links, pathname }: { links: NavLink[]; pathname: string | null }) {
   return (
     <SidebarMenu>
       {links.map((link) => {
@@ -55,7 +69,18 @@ export function NavLinks({ links }: { links: NavLink[] }) {
 
 /** Topics with their videos nested under them; the topic you're in starts open. */
 export function TopicTree({ topics }: { topics: NavTopic[] }) {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<TopicTreeList topics={topics} pathname={null} />}>
+      <CurrentTopicTree topics={topics} />
+    </Suspense>
+  );
+}
+
+function CurrentTopicTree({ topics }: { topics: NavTopic[] }) {
+  return <TopicTreeList topics={topics} pathname={usePathname()} />;
+}
+
+function TopicTreeList({ topics, pathname }: { topics: NavTopic[]; pathname: string | null }) {
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Topics</SidebarGroupLabel>
@@ -68,8 +93,9 @@ export function TopicTree({ topics }: { topics: NavTopic[] }) {
   );
 }
 
-function TopicTreeItem({ topic, pathname }: { topic: NavTopic; pathname: string }) {
-  const isInTopic = pathname === topic.href || pathname.startsWith(`${topic.href}/`);
+function TopicTreeItem({ topic, pathname }: { topic: NavTopic; pathname: string | null }) {
+  const isInTopic =
+    pathname !== null && (pathname === topic.href || pathname.startsWith(`${topic.href}/`));
   const [open, setOpen] = useState(isInTopic);
 
   // Open the topic when you navigate into it (React's "adjust state on prop change" pattern).
@@ -107,7 +133,7 @@ function TopicTreeItem({ topic, pathname }: { topic: NavTopic; pathname: string 
         <CollapsibleContent>
           <SidebarMenuSub>
             {topic.videos.map((video) => {
-              const isVideoActive = pathname.startsWith(`${video.basePath}/`);
+              const isVideoActive = pathname?.startsWith(`${video.basePath}/`) ?? false;
               return (
                 <SidebarMenuSubItem key={video.id}>
                   <SidebarMenuSubButton asChild isActive={isVideoActive}>

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
 
     web_origin: str = "http://localhost:3000"
     database_url: str = "postgresql+psycopg://zais:zais@localhost:5434/zais"
+    redis_url: str = "redis://localhost:6379/0"
+    # Spend limit for one job, in dollars; a job pauses and asks once it passes this.
+    job_budget_usd: float = 1.00
 
 
 @lru_cache

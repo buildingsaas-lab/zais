@@ -5,6 +5,7 @@
 import type { Status } from "@/lib/api";
 import { countWords, readingSeconds } from "@/lib/format";
 import { type MockScene, scripts } from "@/lib/mock";
+import type { RenderCritic } from "@/lib/render-critic";
 
 // ── Voiceover ────────────────────────────────────────────────────────────────
 
@@ -74,19 +75,7 @@ export const VOICES = [
 
 // ── Render ───────────────────────────────────────────────────────────────────
 
-export type CriticEntry = { status: Status; title: string; detail: string };
-
-export type MockRender = {
-  status: Status;
-  /** Which try of the critic loop this is; the loop stops at `maxAttempts`. */
-  attempt: number;
-  maxAttempts: number;
-  /** Scene the critic is working on, when it is working on one. */
-  scenePosition: number | null;
-  log: CriticEntry[];
-};
-
-export const renders: Record<string, MockRender> = {
+export const renders: Record<string, RenderCritic> = {
   [EP1]: {
     status: "done",
     attempt: 1,

@@ -51,9 +51,9 @@ Done when: all 7 screens match the design at desktop and phone width.
 
 Goal: long work runs in workers, and the UI watches it live.
 
-- [ ] Redis job queue + worker process — API returns a job id and never does long work inside a request
-- [ ] SSE progress stream per job; Analyzing screen and render critic log subscribe to it
-- [ ] Token and cost tracking per job; pause and ask when a job passes its budget
+- [x] Redis job queue + worker process — API returns a job id and never does long work inside a request
+- [x] SSE progress stream per job; Analyzing screen and render critic log subscribe to it
+- [x] Token and cost tracking per job; pause and ask when a job passes its budget
 
 Done when: a dummy job's progress streams to the browser and survives a page reload.
 

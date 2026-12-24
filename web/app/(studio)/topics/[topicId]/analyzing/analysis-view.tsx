@@ -3,7 +3,6 @@
 import { cn } from "cn";
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 
 import { StatTile } from "@/components/stat-tile";
 import { StatusBadge, StatusBar, StatusDot } from "@/components/status";
@@ -11,35 +10,50 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import type { Status } from "@/lib/api";
+import { ANALYSIS_STEPS, type AnalysisState, analysisState } from "@/lib/analysis";
+import type { JobDetail, Status } from "@/lib/api";
 import { formatClock } from "@/lib/format";
-import {
-  ANALYSIS_STEPS,
-  type AnalysisState,
-  analysisAt,
-  mockDuration,
-  mockTimeline,
-} from "@/lib/mock-analysis";
+import { useJobCommands } from "@/lib/job-commands";
+import { jobState, secondsBetween, useJobEvents } from "@/lib/job-events";
 
-function timeLeft(seconds: number): string {
-  return seconds < 60 ? "under a minute left" : `about ${Math.round(seconds / 60)} min left`;
+type JobState = ReturnType<typeof jobState>;
+
+/** The line above the title: where the analysis is and how long it has taken. */
+function headline(job: JobState, elapsed: number): { status: Status; text: string } {
+  const took = formatClock(elapsed);
+  if (job.status === "not_started") {
+    return { status: "not_started", text: "Queued · waiting for a worker" };
+  }
+  if (job.status === "running") return { status: "running", text: `Analyzing · ${took} elapsed` };
+  if (job.stopReason === "over_budget") return { status: "needs_you", text: "Paused · over budget" };
+  if (job.status === "done") {
+    return { status: "needs_you", text: `Episode plan needs you · took ${took}` };
+  }
+  if (job.stopReason === "cancelled") return { status: "failed", text: "Cancelled" };
+  return { status: "failed", text: `Failed · ${job.message ?? "unknown error"}` };
 }
 
-/**
- * Live progress of a topic analysis. Mock for M2: replays `mockTimeline` one second at a time.
- * M3 swaps the timer for the job's SSE stream and keeps the same state shape.
- */
-export function AnalysisView({ topicId, topicTitle }: { topicId: string; topicTitle: string }) {
-  const [elapsed, setElapsed] = useState(0);
-  const isFinished = elapsed >= mockDuration;
+/** Live progress of a topic analysis, from the analysis job's events. */
+export function AnalysisView({
+  topicId,
+  topicTitle,
+  job,
+}: {
+  topicId: string;
+  topicTitle: string;
+  job: JobDetail;
+}) {
+  const records = useJobEvents(job);
+  const state = analysisState(records, job.budget_usd);
+  const current = jobState(records);
+  const commands = useJobCommands(job.id);
 
-  useEffect(() => {
-    if (isFinished) return;
-    const timer = setInterval(() => setElapsed((seconds) => seconds + 1), 1000);
-    return () => clearInterval(timer);
-  }, [isFinished]);
-
-  const state = analysisAt(mockTimeline, elapsed);
+  const startedAt = current.startedAt;
+  const sinceStart = (at: string) => (startedAt ? secondsBetween(startedAt, at) : 0);
+  const lastAt = records.at(-1)?.event.at;
+  const { status, text } = headline(current, lastAt ? sinceStart(lastAt) : 0);
+  const isActive = current.status === "not_started" || current.status === "running";
+  const isPaused = current.status === "needs_you" && current.stopReason === "over_budget";
   const topicHref = `/topics/${topicId}`;
 
   return (
@@ -48,12 +62,8 @@ export function AnalysisView({ topicId, topicTitle }: { topicId: string; topicTi
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted-foreground">
-              <StatusDot status={isFinished ? "needs_you" : "running"} decorative />
-              <span role="status">
-                {isFinished
-                  ? `Episode plan needs you · took ${formatClock(elapsed)}`
-                  : `Analyzing · ${formatClock(elapsed)} elapsed · ${timeLeft(mockDuration - elapsed)}`}
-              </span>
+              <StatusDot status={status} decorative />
+              <span role="status">{text}</span>
             </p>
             <h1 className="mt-1.5 text-[28px] font-semibold tracking-tight">{topicTitle}</h1>
             <p className="mt-1 text-muted-foreground">
@@ -61,24 +71,39 @@ export function AnalysisView({ topicId, topicTitle }: { topicId: string; topicTi
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {isFinished ? (
+            {current.status === "done" && (
               <Button asChild>
                 <Link href={topicHref}>Review episode plan</Link>
               </Button>
-            ) : (
-              <>
-                <Button variant="outline" asChild>
-                  <Link href="/topics">Cancel</Link>
-                </Button>
-                <Button variant="outline" asChild>
-                  <Link href="/topics">Run in background</Link>
-                </Button>
-              </>
+            )}
+            {isActive && (
+              <Button variant="outline" disabled={commands.isPending} onClick={commands.cancel}>
+                Cancel
+              </Button>
+            )}
+            {isActive && (
+              <Button variant="outline" asChild>
+                <Link href="/topics">Run in background</Link>
+              </Button>
             )}
           </div>
         </div>
         <Progress value={Math.round(state.progress * 100)} aria-label="Analysis progress" />
+        {commands.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {commands.error}
+          </p>
+        )}
       </header>
+
+      {isPaused && (
+        <BudgetPaused
+          state={state}
+          isPending={commands.isPending}
+          onRaise={commands.resume}
+          onStop={commands.cancel}
+        />
+      )}
 
       <div className="flex flex-wrap items-start gap-5">
         <Card className="min-w-0 flex-[2_1_32rem] py-2">
@@ -112,14 +137,14 @@ export function AnalysisView({ topicId, topicTitle }: { topicId: string; topicTi
               <CardTitle className="text-base font-semibold">
                 <h2>Live activity</h2>
               </CardTitle>
-              <StatusDot status={isFinished ? "needs_you" : "running"} />
+              <StatusDot status={status} />
             </CardHeader>
             <CardContent>
               <ol role="log" className="flex flex-col gap-3">
                 {state.log.map((line) => (
-                  <li key={line.at} className="flex gap-2.5 text-[13px] leading-snug">
+                  <li key={line.id} className="flex gap-2.5 text-[13px] leading-snug">
                     <span className="shrink-0 pt-px font-mono text-xs text-muted-foreground">
-                      {formatClock(line.at)}
+                      {formatClock(sinceStart(line.at))}
                     </span>
                     <span>{line.message}</span>
                   </li>
@@ -150,6 +175,45 @@ export function AnalysisView({ topicId, topicTitle }: { topicId: string; topicTi
         </div>
       </div>
     </>
+  );
+}
+
+/** The job passed its budget and stopped: raise the budget and carry on, or stop here. */
+function BudgetPaused({
+  state,
+  isPending,
+  onRaise,
+  onStop,
+}: {
+  state: AnalysisState;
+  isPending: boolean;
+  onRaise: (budgetUsd: number) => void;
+  onStop: () => void;
+}) {
+  const raised = state.budgetUsd * 2;
+  return (
+    <section
+      aria-labelledby="budget-paused"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
+    >
+      <div>
+        <h2 id="budget-paused" className="font-semibold text-amber-900">
+          Paused: this analysis passed its budget
+        </h2>
+        <p className="text-[13px] text-amber-900">
+          Spent ${state.costUsd.toFixed(2)} of the ${state.budgetUsd.toFixed(2)} budget. Finished
+          steps are kept, so it carries on from where it stopped.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={isPending} onClick={() => onRaise(raised)}>
+          Raise to ${raised.toFixed(2)} and continue
+        </Button>
+        <Button variant="outline" disabled={isPending} onClick={onStop}>
+          Stop
+        </Button>
+      </div>
+    </section>
   );
 }
 

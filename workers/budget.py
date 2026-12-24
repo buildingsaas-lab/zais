@@ -1,0 +1,30 @@
+"""What model calls cost. Every model a job uses must be priced here, so nothing runs unpriced."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Price:
+    """Dollars per million tokens."""
+
+    input: float
+    output: float
+
+
+PRICES: dict[str, Price] = {
+    "qwen3:8b": Price(input=0, output=0),  # local, via Ollama
+    # Used by the dummy jobs until real nodes land, priced like a mid-size cloud model.
+    "demo-cloud": Price(input=3.00, output=15.00),
+}
+
+
+@dataclass(frozen=True)
+class Usage:
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+    @property
+    def cost_usd(self) -> float:
+        price = PRICES[self.model]  # KeyError: add the model's price above
+        return (self.input_tokens * price.input + self.output_tokens * price.output) / 1_000_000

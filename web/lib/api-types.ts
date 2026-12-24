@@ -21,6 +21,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/render-demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Render Demo
+         * @description Start a dummy render job for the Render screen's critic log. Replaced by real renders
+         *     (`POST /videos/{id}/renders`) in M8, once videos live in the database.
+         */
+        post: operations["start_render_demo_jobs_render_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Job
+         * @description The job and every event it has sent so far.
+         */
+        get: operations["read_job_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Job Events
+         * @description The job's events as they happen (SSE), until it is done or failed.
+         *
+         *     Starts after `after` (an event id from `GET /jobs/{id}`); a reconnecting browser sends
+         *     `Last-Event-ID` instead and carries on from there. Each event's `data` is a JobEvent.
+         */
+        get: operations["stream_job_events_jobs__job_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume
+         * @description Continue a job that paused over budget, with a higher budget.
+         */
+        post: operations["resume_jobs__job_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics": {
         parameters: {
             query?: never;
@@ -31,7 +132,10 @@ export interface paths {
         /** List Topics */
         get: operations["list_topics_topics_get"];
         put?: never;
-        /** Create Topic */
+        /**
+         * Create Topic
+         * @description Save the topic and start analysing it; follow along with `analysis_job_id`.
+         */
         post: operations["create_topic_topics_post"];
         delete?: never;
         options?: never;
@@ -60,6 +164,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * DecisionEvent
+         * @description Single video or series, and why.
+         */
+        DecisionEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "single" | "series";
+            /** Reason */
+            reason: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "decision";
+            /** Videos */
+            videos: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -74,6 +203,199 @@ export interface components {
             status: "ok";
         };
         /**
+         * JobDetail
+         * @description The job plus every event it has sent so far, oldest first.
+         */
+        JobDetail: {
+            /** Budget Usd */
+            budget_usd: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Events */
+            events: components["schemas"]["JobEventRecord"][];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Tokens */
+            input_tokens: number;
+            kind: components["schemas"]["JobKind"];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Progress */
+            progress: number;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["Status"];
+            stop_reason: components["schemas"]["StopReason"] | null;
+            /** Topic Id */
+            topic_id: string | null;
+            /** Video Id */
+            video_id: string | null;
+        };
+        /**
+         * JobEventRecord
+         * @description An event as stored: `id` is its place in the job's event stream (also the SSE id).
+         */
+        JobEventRecord: {
+            /** Event */
+            event: components["schemas"]["JobStateEvent"] | components["schemas"]["ProgressEvent"] | components["schemas"]["UsageEvent"] | components["schemas"]["LogEvent"] | components["schemas"]["StepEvent"] | components["schemas"]["DecisionEvent"] | components["schemas"]["ResearchWorkerEvent"] | components["schemas"]["ResearchTotalsEvent"] | components["schemas"]["RenderAttemptEvent"];
+            /** Id */
+            id: string;
+        };
+        /**
+         * JobKind
+         * @enum {string}
+         */
+        JobKind: "analyze_topic" | "render";
+        /**
+         * JobResume
+         * @description Continue a job that paused over budget, with a higher budget.
+         */
+        JobResume: {
+            /** Budget Usd */
+            budget_usd: number;
+        };
+        /**
+         * JobStateEvent
+         * @description The job's own status changed. `done` and `failed` are the last event a job sends.
+         */
+        JobStateEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Message */
+            message: string | null;
+            status: components["schemas"]["Status"];
+            stop_reason: components["schemas"]["StopReason"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "job";
+        };
+        /**
+         * LogEvent
+         * @description One line for the activity log (Analyzing) or the critic log (Render).
+         */
+        LogEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: string | null;
+            status: components["schemas"]["Status"] | null;
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "log";
+        };
+        /** ProgressEvent */
+        ProgressEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
+            /** Value */
+            value: number;
+        };
+        /**
+         * RenderAttemptEvent
+         * @description The render critic started another try; the loop stops at `max_attempts`.
+         */
+        RenderAttemptEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Attempt */
+            attempt: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Scene Position */
+            scene_position: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "render_attempt";
+        };
+        /**
+         * RenderDemoCreate
+         * @description Start a dummy render job (until real renders land in M8).
+         */
+        RenderDemoCreate: {
+            /**
+             * Scene Position
+             * @default 2
+             */
+            scene_position: number;
+        };
+        /** ResearchTotalsEvent */
+        ResearchTotalsEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Facts */
+            facts: number;
+            /** Sources */
+            sources: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "research_totals";
+        };
+        /**
+         * ResearchWorkerEvent
+         * @description One parallel research worker's progress; a later event for the same name replaces it.
+         */
+        ResearchWorkerEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Progress */
+            progress: number;
+            status: components["schemas"]["Status"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "worker";
+        };
+        /**
          * Status
          * @description The one status vocabulary for every stage, shared by the DB, the API and the web app.
          *
@@ -81,6 +403,31 @@ export interface components {
          * @enum {string}
          */
         Status: "done" | "needs_you" | "running" | "not_started" | "failed";
+        /** StepEvent */
+        StepEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            status: components["schemas"]["Status"];
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "analyze" | "research" | "fact_check" | "plan";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "step";
+        };
+        /**
+         * StopReason
+         * @description Why a job stopped running. A job paused at `over_budget` can be resumed.
+         * @enum {string}
+         */
+        StopReason: "done" | "cancelled" | "over_budget" | "error";
         /** TopicCreate */
         TopicCreate: {
             /**
@@ -88,11 +435,15 @@ export interface components {
              * @default
              */
             brief: string;
+            /** Budget Usd */
+            budget_usd?: number | null;
             /** Title */
             title: string;
         };
         /** TopicDetail */
         TopicDetail: {
+            /** Analysis Job Id */
+            analysis_job_id: string | null;
             /** Brief */
             brief: string;
             /**
@@ -138,6 +489,30 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * UsageEvent
+         * @description Spend so far against the job's budget.
+         */
+        UsageEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Budget Usd */
+            budget_usd: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "usage";
         };
         /** ValidationError */
         ValidationError: {
@@ -190,6 +565,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    start_render_demo_jobs_render_demo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderDemoCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_job_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The job can't do that in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_job_events_jobs__job_id__events_get: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: {
+                "last-event-id"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_jobs__job_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobResume"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The job can't do that in its current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

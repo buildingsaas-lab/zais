@@ -39,14 +39,16 @@ research pack; each video owns its scenes, audio clips, renders and repurposed a
 ```
 web/          Next.js app (routes below), components/ui = shadcn, lib/api.ts = typed client
 api/          FastAPI: routers/ (topics, videos, jobs, assets), schemas/ (API models), status.py (shared
-              Status enum), db/ (models/, session.py, migrations/), openapi.py, sse.py
+              Status enum), db/ (models/, session.py, migrations/), jobs.py (start/cancel/resume),
+              deps.py, openapi.py
 graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py, nodes/ (one file per node), prompts/
 research/     search.py (SearchProvider), fetch/github/papers tools, source store
 library/      ingest.py, describe.py, search.py (search_library) for the media library
 voice/        tts.py (TTSProvider, KokoroTTS, QwenCloneTTS), timestamps.py, style_guide.md
 render/       renderer.py (interface), hyperframes_backend.py, remotion_backend.py, templates/
 repurpose/    shorts.py, platforms.py (limits per platform)
-workers/      queue.py, render_worker.py, tts_worker.py
+workers/      queue.py (Redis Stream queue), events.py (per-job event streams, SSE source), worker.py
+              (the process), runner.py, context.py (JobContext), budget.py (prices), jobs/ (one per kind)
 evals/        datasets/, judges.py, run_evals.py
 docs/         pipeline.md (end-to-end design of every stage)
 design/       DESIGN_HANDOFF.md + screens/*.dc.html (visual source of truth for the UI)
@@ -61,12 +63,13 @@ Web routes: `/topics`, `/library`, `/topics/[topicId]/analyzing`, `/topics/[topi
 Keep this list accurate. Run everything from the repo root.
 - Install: `make install` (`uv sync` + `pnpm install`)
 - API: `make api` → `uv run fastapi dev api/main.py` (http://localhost:8000)
+- Worker: `make worker` → `uv run python -m workers.worker` (runs queued jobs; one per machine)
 - Web: `make web` → `pnpm --dir web dev` (http://localhost:3000)
 - Infra: `make infra` (Postgres :5434, Redis :6379, RustFS S3 :9000 / console :9001) · `make infra-down`
 - Migrations: `make migrate` (upgrade to head) · `make migration m="what changed"` (autogenerate, then review it)
 - Web client types: `make api-types` (writes `web/lib/openapi.json` + `web/lib/api-types.ts`; run after any API change)
 - Tests: `make test` → `uv run pytest` · `pnpm --dir web test` (placeholder until the first web test).
-  Tests marked `db` need `make infra`; they skip with a reason when Postgres is down.
+  Tests marked `db` or `redis` need `make infra`; they skip with a reason when it is down.
 - Lint/format/types: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `uv run mypy` (strict, `api/`) · `pnpm --dir web lint` · `pnpm --dir web typecheck`
 - Format (write): `uv run ruff format .`
 - Web build: `pnpm --dir web build`

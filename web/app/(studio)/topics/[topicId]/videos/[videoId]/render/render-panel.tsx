@@ -16,21 +16,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { JobDetail } from "@/lib/api";
 import { formatClock, formatTimestamp, sceneNumber } from "@/lib/format";
+import { useJobEvents } from "@/lib/job-events";
 import { VISUALS } from "@/lib/mock";
-import {
-  FRAME_RATES,
-  type MockRender,
-  RENDER_ENGINES,
-  RESOLUTIONS,
-  type TimelineScene,
-} from "@/lib/mock-media";
+import { FRAME_RATES, RENDER_ENGINES, RESOLUTIONS, type TimelineScene } from "@/lib/mock-media";
+import { criticFromEvents, type RenderCritic } from "@/lib/render-critic";
 
 /**
  * Preview, scene timeline and word timings, plus render settings and the critic log.
- * Mock for M2: the preview is a placeholder frame; clicking a scene moves the playhead to it.
+ * The preview is a placeholder frame; clicking a scene moves the playhead to it. With a render
+ * `job`, the critic log follows that job live; otherwise it shows the mock `render`.
  */
-export function RenderPanel({ timeline, render }: { timeline: TimelineScene[]; render: MockRender }) {
+export function RenderPanel({
+  timeline,
+  render,
+  job,
+}: {
+  timeline: TimelineScene[];
+  render: RenderCritic;
+  job?: JobDetail;
+}) {
   const [selectedId, setSelectedId] = useState(
     timeline.find((entry) => entry.scene.position === render.scenePosition)?.scene.id ??
       timeline[0].scene.id
@@ -132,7 +138,7 @@ export function RenderPanel({ timeline, render }: { timeline: TimelineScene[]; r
 
       <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
         <RenderSettings />
-        <CriticLog render={render} />
+        {job ? <LiveCriticLog key={job.id} job={job} /> : <CriticLog render={render} />}
       </div>
     </div>
   );
@@ -201,13 +207,19 @@ function RenderSettings() {
   );
 }
 
-function criticBadge(render: MockRender): string {
+function criticBadge(render: RenderCritic): string {
   const tries = `try ${render.attempt} of ${render.maxAttempts}`;
+  if (render.status === "not_started") return "Queued";
   if (render.status === "done") return `Passed on ${tries}`;
+  if (render.status === "failed") return `Stopped on ${tries}`;
   return render.scenePosition ? `Scene ${sceneNumber(render.scenePosition)} · ${tries}` : tries;
 }
 
-function CriticLog({ render }: { render: MockRender }) {
+function LiveCriticLog({ job }: { job: JobDetail }) {
+  return <CriticLog render={criticFromEvents(useJobEvents(job))} />;
+}
+
+function CriticLog({ render }: { render: RenderCritic }) {
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
@@ -218,8 +230,8 @@ function CriticLog({ render }: { render: MockRender }) {
       </CardHeader>
       <CardContent>
         <ol className="flex flex-col gap-3">
-          {render.log.map((entry) => (
-            <li key={entry.title} className="flex items-start gap-2.5">
+          {render.log.map((entry, index) => (
+            <li key={`${index}-${entry.title}`} className="flex items-start gap-2.5">
               <StatusDot status={entry.status} className="mt-1.5" />
               <div>
                 <p className="font-medium">{entry.title}</p>
