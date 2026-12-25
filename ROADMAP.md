@@ -156,7 +156,10 @@ Done when: an approved script with voiceover renders to MP4 and the critic log a
 
 Goal: one video becomes posts for every platform.
 
-- [ ] 9:16 shorts — ffmpeg cuts and reframes
+- [x] 9:16 shorts — written, not cut: "Also write shorts" on a long video's Script tab has Claude pick up to 3
+      moments from the first draft; each becomes a short video (≤ 60 s) with its own script review, voiceover
+      and a 1080×1920 render (docs/pipeline.md §3b)
+- [ ] Shorts on the Repurpose screen, with their platform limits (Shorts, Reels, TikTok)
 - [ ] X thread, LinkedIn post, newsletter, blog post, YouTube metadata
 - [ ] Platform limits in `repurpose/platforms.py`; Fits / Too long checks
 

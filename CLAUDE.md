@@ -20,7 +20,8 @@ Out of scope for v1 (do not build unless asked): auto-posting to platforms, AI a
 multi-user auth and billing, music generation, thumbnail image generation.
 
 Hierarchy: **Topic → Videos → (Script, Voiceover, Render, Repurpose)**. A topic owns the shared
-research pack; each video owns its scenes, audio clips, renders and repurposed assets.
+research pack; each video owns its scenes, audio clips, renders and repurposed assets. A short is a
+video too (`format = 'short'`, 9:16), made from a moment of its long video (`parent_id`).
 
 ## Stack
 
@@ -57,7 +58,8 @@ voice/        style_guide.md (my voice, read by the script writer), style.py (lo
               aligned to the script); tests/fakes.py = FakeVoice
 render/       renderer.py (interface), hyperframes_backend.py (CLI pinned, telemetry off), writer.py (SceneWriter,
               brief, scene check), claude_code_writer.py (`claude -p` on the plan), model_writer.py (API),
-              composition.py (written scenes → HyperFrames project + cache key), title_card.py, templates/
+              frame.py (16:9 or 9:16: size, safe area, captions band), composition.py (written scenes →
+              HyperFrames project + cache key), title_card.py, templates/
               (video, captions, wipes, title card), stills.py, timing.py, theme.py (brand), checks.py (file
               checks); tests/fakes.py = FakeRenderer, tests/scripted_writer.py = ScriptedWriter
 repurpose/    shorts.py, platforms.py (limits per platform)
@@ -97,7 +99,7 @@ Keep this list accurate. Run everything from the repo root.
 - Models: Claude Code signed in with a plan (`claude`, then sign in) answers every node by default. Local:
   `ollama pull qwen3-embedding:0.6b` (embeddings, always) and `ollama pull qwen3:8b` (only for a node set to it);
   Ollama at `OLLAMA_URL`. Model per node via `MODEL_ANALYZE`, `MODEL_RESEARCH`, `MODEL_FACT_CHECK`, `MODEL_PLAN`,
-  `MODEL_SCRIPT`; embeddings via `MODEL_EMBED`. A node set to `anthropic:claude-...` calls Claude with `ANTHROPIC_API_KEY` (api/.env, not the
+  `MODEL_SCRIPT` (it also picks and writes shorts); embeddings via `MODEL_EMBED`. A node set to `anthropic:claude-...` calls Claude with `ANTHROPIC_API_KEY` (api/.env, not the
   shell: Claude Code started with the key in its environment bills the key, not its plan). Scenes are written
   by `MODEL_VISUALS` (default `claude-code:claude-opus-5-5`: Claude Code, signed in with a plan) and then
   `MODEL_VISUALS_FALLBACK` (default `anthropic:claude-opus-5-5`). Voiceover: Kokoro-82M and faster-whisper (`WHISPER_MODEL`, default `small.en`) download from

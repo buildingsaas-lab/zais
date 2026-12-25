@@ -91,7 +91,7 @@ videos from it, unless the topic already has videos. Approving the plan comes wi
 | In | the video's plan (outcomes, outline), the topic's supported facts, `voice/style_guide.md` |
 | Out | `ScriptScene[]` (section, title, narration, on-screen text, visual, `claims[].source_id`, flagged sentences) |
 | Review | `interrupt()` pauses the graph; the UI edits scenes; Approve or Request changes → `Command(resume=...)` |
-| Code | `graph/script_graph.py`: `write_script` → `check_coverage` → `review_script`; job `workers/jobs/write_script.py` |
+| Code | `graph/script_graph.py`: `write_script` → `check_coverage` → (`pick_shorts`) → `review_script`; job `workers/jobs/write_script.py` |
 
 One `write_script` job per video (the script page's Write script button). The writer
 (`write_section.v2`) writes one outline section per call, about `target_minutes × 150 / sections`
@@ -127,6 +127,34 @@ and render go stale. Approve finishes the job (scenes `done`) and queues the voi
 changes needs a note; the writer revises every
 section from the current draft, keeping your edits, and it comes back for review. At most 2 rounds,
 then edit or approve.
+
+## 3b. Shorts (9:16)
+
+| | |
+|---|---|
+| In | a long video's first checked draft, asked for with "Also write shorts" on its Script tab (`POST /videos/{id}/script` with `{"shorts": true}`) |
+| Out | up to 3 short videos (`videos.format = 'short'`, `parent_id` = the long video), each with its own script, voiceover and render |
+| Code | `graph/nodes/pick_shorts.py` (`pick_shorts.v1`), `graph/nodes/write_script.py` (`write_short.v1`), `_add_shorts` in `workers/jobs/write_script.py` |
+| Model | `MODEL_SCRIPT` picks and writes them (thinking on to pick, off to write) |
+
+A short is a video, not a cut of the long one: it is written for 9:16 from the start, so it opens on its
+own hook instead of starting mid-thought, and its scenes are designed for a phone.
+
+- **Pick** (once, after the first draft's coverage check, never on a revision): the model reads the draft's
+  scenes, numbered, and picks 1–3 moments that stand on their own. Each has a title (≤ 60 characters), a hook
+  (≤ 20 words: the first line said), the idea, the scene numbers it comes from (1–4, which must exist) and why
+  it works. Titles are unique. A pick that fails its checks twice leaves the long video's review as it is,
+  with a note; the long video never waits on its shorts.
+- **Make**: when the long video stops for review, the job adds one short per moment (episode 1–3 under the
+  long video; plan: the idea, one `Short` section, the moment, and the narration of its scenes) and queues a
+  `write_script` job for each. Once per long video: a second ask is refused (409), and a short can't have
+  shorts (422).
+- **Write**: one section, from the moment: 2–4 scenes, 60–150 words in all (up to 60 s at 150 words a
+  minute), 10–60 words a scene, opening on the hook; the same facts, coverage check and spoken-form rules as
+  a long video. It is reviewed on its own Script tab, which shows the hook and why.
+- **Render**: a short's frame is `PORTRAIT` (`render/frame.py`, 1080×1920; §6, §7).
+- The topic page lists each long video's shorts under it; a short's header says "Short · 9:16 · from Ep N"
+  and links back. `video_count` counts long videos only.
 
 ## 4. Voiceover
 
@@ -199,7 +227,9 @@ and stops at a pause control, a payment API stays blocked until a reviewer appro
   The rules (`graph/prompts/write_scene`, the same for every scene so the API can cache them): show, don't
   print; something moves at every moment; sync each thing to the word that names it; real code for the
   library taught; the shared heading (`.kicker`, `.headline`, styled in `render/templates/index.html`); brand
-  colours only through the CSS variables; the frame (x 96–1824, y 54–880, captions below, the mark top right);
+  colours only through the CSS variables; the frame (`render/frame.py`: for 16:9, x 96–1824, y 54–880,
+  captions below, the mark top right; for a short's 9:16, x 72–936, y 260–1300, one column, clear of the
+  phone app's icons, buttons and title);
   nothing moving across text and no two texts on top of each other mid-swap; and the HyperFrames contract.
 - Each scene is written in its own one-scene project (`compose_scene`): the scene from 0 s with its voice and
   captions, so a writer checks and looks at it in scene time.
@@ -238,6 +268,9 @@ and stops at a pause control, a payment API stays blocked until a reviewer appro
 | Cache | key = hash(composition files + clip media keys + settings + backend version); a match reuses the MP4 |
 | Cap | critic: 3 tries; records why it stopped |
 
+- The frame comes from the video's format (`render/frame.py`): 1920×1080 for a long video, 1080×1920 for a short
+  (the CLI's `portrait` preset; captions sit above the phone app's title, the wipe grid is 9×16). Every template
+  reads its size and places from it, and a portrait render has its own cache key.
 - `render/composition.py` writes a HyperFrames project: one sub-composition per scene, a pixel-grid wipe at each
   section change, the voice clips, one captions composition and the brand (Building SaaS: #2a2a2a, #b3ee07,
   Outfit and JetBrains Mono, the `</>` mark). Clips are named by media key, so the API hashes a composition
