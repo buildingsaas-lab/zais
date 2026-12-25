@@ -128,19 +128,25 @@ Done when: an uploaded SFX is found by a query like "whoosh for a scene change",
 
 Goal: a finished video file that passes an automated visual check.
 
-- [x] `Renderer` interface + HyperFrames backend + scene templates (`render/`), restyled from registry blocks
-- [x] `plan_visuals` node and job — a design and its content per scene, reviewed and edited on the Render tab
+- [x] `Renderer` interface + HyperFrames backend (`render/`)
+- [x] Scene writers — Claude writes each scene's HyperFrames file (HTML, CSS, GSAP) from its narration and word
+      timings: Claude Code on its plan first, the API second, the title card last; `write_scenes` job from the
+      Render tab, three at a time; stills per scene; rewrite with a note (replaced M8's template designs and
+      `plan_visuals`, which looked like slides)
 - [x] Compose — scenes, section wipes, voice clips, captions; the compose rules in `docs/pipeline.md` §7
 - [x] Render worker; LLM unloaded before rendering; jobs run one at a time
 - [x] Render cache keyed by hash(composition + settings + backend version)
-- [x] Render critic loop — `hyperframes check` + file checks, shrinks text that doesn't fit, max 3 tries, reason logged
-- [x] Render tab — MP4 preview, timeline with plan state, plan editor, settings, live critic log
-- [ ] Media cues from the library — `search_library` in `plan_visuals`, cues anchored to a word, assets copied
+- [x] Render critic loop — `hyperframes check` + file checks, sends a scene's errors back to its writer, max 3
+      tries, reason logged
+- [x] Render tab — MP4 preview, timeline with each scene's state, stills, writer and summary, rewrite with a
+      note, settings, live critic log
+- [ ] Media cues from the library — `search_library` for the scene writer, cues anchored to a word, assets copied
       into the project, `asset_usages` recorded (with M7.5)
-- [ ] Vision critic — a vision model checks sampled frames, fixes or swaps media cues (needs a local vision model)
+- [ ] Vision critic — a vision model checks sampled frames, fixes or swaps media cues (Claude Code already looks
+      at its own frames while writing; the render critic doesn't yet)
+- [ ] Scene check catches overlaps mid-transition — two headlines crossfading on top of each other passed the
+      HyperFrames check in the M8 test (the prompt now forbids it)
 - [ ] Remotion backend behind the same interface
-- [ ] Flow arrow labels fit their gap — wrap or move a label wider than the space between two nodes (today it
-  cuts into their borders and `hyperframes check` doesn't flag it)
 - [ ] Brand setup — a brand per project or app-wide (colours, fonts, logo) that a user can select; Building SaaS
       is the only brand until then (`render/theme.py`)
 
