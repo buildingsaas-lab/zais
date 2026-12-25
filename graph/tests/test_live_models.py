@@ -1,7 +1,9 @@
-"""The topic graph against the real local model. Opt-in: `uv run pytest -m llm`.
+"""The topic and script graphs against real models. Opt-in: `uv run pytest -m llm` runs them on
+the local model (Ollama), `-m claude_code` on the models configured for each node through Claude
+Code, on its signed-in plan, with no API fallback.
 
-Research uses canned passages (no web), so these check the model's answers against our schemas:
-CLAUDE.md asks for that whenever the model or Ollama changes.
+Research uses canned passages (no web), so these check the models' answers against our schemas:
+CLAUDE.md asks for that whenever a model, Ollama or Claude Code changes.
 """
 
 from collections.abc import AsyncIterator
@@ -13,6 +15,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from api.config import get_settings
 from graph.checkpointer import serializer
+from graph.claude_code import PROVIDER as CLAUDE_CODE
 from graph.graph import build_topic_graph
 from graph.llm import ConfiguredModels
 from graph.nodes.write_script import UNSPOKEN
@@ -22,7 +25,17 @@ from graph.state import GraphContext, ScriptContext
 from research.tests.fakes import FakeResearch
 from voice.style import load_style_guide
 
-pytestmark = [pytest.mark.llm, pytest.mark.anyio]
+pytestmark = pytest.mark.anyio
+LOCAL_MODEL = "ollama:qwen3:8b"
+NODES = [
+    "assess_topic",
+    "plan_research",
+    "research_worker",
+    "fact_check",
+    "plan_episodes",
+    "write_script",
+    "check_coverage",
+]
 
 F_STRINGS = (
     "Formatted string literals (f-strings) were added in Python 3.6 by PEP 498. An f-string is "
@@ -37,25 +50,28 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-@pytest.fixture
-async def models() -> AsyncIterator[ConfiguredModels]:
-    settings = get_settings()
-    try:
-        httpx.get(f"{settings.ollama_url}/api/tags", timeout=2).raise_for_status()
-    except httpx.HTTPError:
-        pytest.skip(f"Ollama not reachable at {settings.ollama_url}")
-    nodes = [
-        "assess_topic",
-        "plan_research",
-        "research_worker",
-        "fact_check",
-        "plan_episodes",
-        "write_script",
-        "check_coverage",
+@pytest.fixture(
+    params=[
+        pytest.param("local", marks=pytest.mark.llm),
+        pytest.param("claude-code", marks=pytest.mark.claude_code),
     ]
-    configured = ConfiguredModels(
-        {node: settings.model_analyze for node in nodes}, ollama_url=settings.ollama_url
-    )
+)
+async def models(request: pytest.FixtureRequest) -> AsyncIterator[ConfiguredModels]:
+    settings = get_settings()
+    if request.param == "local":
+        try:
+            httpx.get(f"{settings.ollama_url}/api/tags", timeout=2).raise_for_status()
+        except httpx.HTTPError:
+            pytest.skip(f"Ollama not reachable at {settings.ollama_url}")
+        by_node = dict.fromkeys(NODES, LOCAL_MODEL)
+        configured = ConfiguredModels(by_node, ollama_url=settings.ollama_url)
+    else:
+        by_node = {node: settings.models_by_node()[node] for node in NODES}
+        if not all(model.startswith(f"{CLAUDE_CODE}:") for model in by_node.values()):
+            pytest.skip("Not every node is set to Claude Code (MODEL_* in api/.env)")
+        configured = ConfiguredModels(by_node, claude_code_fallback="")  # never the API
+        if problem := await configured.claude_code.signed_in():
+            pytest.skip(problem)
     yield configured
     await configured.unload()
 
@@ -73,7 +89,7 @@ def topic(title: str) -> TopicInput:
         ("Building a SaaS with FastAPI, Next.js, Postgres, auth, billing and deploys", "series"),
     ],
 )
-async def test_the_local_model_sizes_obvious_topics_correctly(
+async def test_the_model_sizes_obvious_topics_correctly(
     models: ConfiguredModels, title: str, expected: str
 ) -> None:
     graph = build_topic_graph(InMemorySaver(serde=serializer()))
@@ -87,7 +103,7 @@ async def test_the_local_model_sizes_obvious_topics_correctly(
     assert result["decision"].format == expected
 
 
-async def test_the_local_model_researches_checks_and_plans_a_topic(
+async def test_the_models_research_check_and_plan_a_topic(
     models: ConfiguredModels,
 ) -> None:
     graph = build_topic_graph(InMemorySaver(serde=serializer()))
@@ -105,7 +121,7 @@ async def test_the_local_model_researches_checks_and_plans_a_topic(
     assert len(result["episodes"].videos) == result["decision"].videos
 
 
-async def test_the_local_model_writes_a_script_that_passes_its_checks(
+async def test_the_models_write_a_script_that_passes_its_checks(
     models: ConfiguredModels,
 ) -> None:
     graph = build_script_graph(InMemorySaver(serde=serializer()))

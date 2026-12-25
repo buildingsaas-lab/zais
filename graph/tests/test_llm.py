@@ -5,12 +5,13 @@ from langchain_core.messages import HumanMessage
 
 from graph.llm import (
     CLAUDE_MAX_TOKENS,
+    LONG_ANSWER_TOKENS,
     MAX_RETRIES,
     ConfiguredModels,
     StructuredOutputError,
     ask_structured,
 )
-from graph.schemas import DraftVisual, TopicAssessment
+from graph.schemas import TopicAssessment
 from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import SERIES
 
@@ -83,7 +84,7 @@ def built_with(
 
     monkeypatch.setattr("graph.llm.init_chat_model", init_chat_model)
     ConfiguredModels(by_node={"node": spec}, anthropic_api_key=key).structured(
-        "node", DraftVisual, think=think
+        "node", TopicAssessment, think=think
     )
     return built
 
@@ -122,7 +123,18 @@ def test_ollama_keeps_temperature_zero_and_its_thinking_switch(
 
 def test_a_real_claude_model_accepts_these_options() -> None:
     models = ConfiguredModels(
-        by_node={"plan_visuals": "anthropic:claude-opus-5-5"}, anthropic_api_key="test-key"
+        by_node={"assess_topic": "anthropic:claude-opus-5-5"}, anthropic_api_key="test-key"
     )
 
-    models.structured("plan_visuals", DraftVisual, think=False)  # builds, no request sent
+    models.structured("assess_topic", TopicAssessment, think=False)  # builds, no request sent
+
+
+def test_a_scene_writers_chat_model_streams_a_long_answer() -> None:
+    models = ConfiguredModels(
+        by_node={"write_scene": "anthropic:claude-opus-5-5"}, anthropic_api_key="test-key"
+    )
+
+    chat = models.chat("write_scene", think=True)  # builds, no request sent
+
+    assert chat.max_tokens == LONG_ANSWER_TOKENS  # type: ignore[attr-defined]
+    assert chat.streaming is True  # type: ignore[attr-defined]

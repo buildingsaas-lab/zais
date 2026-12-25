@@ -52,12 +52,14 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 testpaths = ["api/tests", "graph/tests", "render/tests", "research/tests", "voice/tests", "workers/tests"]
 # trafilatura imports urllib3's optional SOCKS support, which we don't use.
 filterwarnings = ["ignore:SOCKS support in urllib3:urllib3.exceptions.DependencyWarning"]
-# LLM, TTS and HyperFrames tests are opt-in: `uv run pytest -m llm` (or `-m tts`, `-m hyperframes`).
-addopts = ["-m", "not llm and not tts and not hyperframes"]
+# Model, TTS and HyperFrames tests are opt-in: `uv run pytest -m llm` (or `-m claude_code`, `-m tts`,
+# `-m hyperframes`).
+addopts = ["-m", "not llm and not claude_code and not tts and not hyperframes"]
 markers = [
     "db: needs the compose Postgres (`make infra`); skipped when it isn't running",
     "redis: needs the compose Redis (`make infra`); skipped when it isn't running",
     "llm: calls the local Ollama model; opt-in with `-m llm`, skipped when Ollama isn't running",
+    "claude_code: calls Claude Code on its signed-in plan (no API fallback); opt-in with `-m claude_code`",
     "tts: runs Kokoro and faster-whisper on the CPU; opt-in with `-m tts`",
     "hyperframes: runs the HyperFrames CLI (npx); opt-in with `-m hyperframes`",
 ]
