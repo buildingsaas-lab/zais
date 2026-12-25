@@ -1,8 +1,16 @@
+from typing import Any
+
 import pytest
 from langchain_core.messages import HumanMessage
 
-from graph.llm import MAX_RETRIES, StructuredOutputError, ask_structured
-from graph.schemas import TopicAssessment
+from graph.llm import (
+    CLAUDE_MAX_TOKENS,
+    MAX_RETRIES,
+    ConfiguredModels,
+    StructuredOutputError,
+    ask_structured,
+)
+from graph.schemas import DraftVisual, TopicAssessment
 from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import SERIES
 
@@ -56,3 +64,65 @@ async def test_it_gives_up_after_two_retries() -> None:
     with pytest.raises(StructuredOutputError, match="after 3 tries"):
         await ask(models)
     assert len(models.calls) == MAX_RETRIES + 1
+
+
+class BuiltChat:
+    def with_structured_output(self, schema: type, **options: Any) -> str:
+        return "structured"
+
+
+def built_with(
+    monkeypatch: pytest.MonkeyPatch, spec: str, *, think: bool, key: str = ""
+) -> dict[str, Any]:
+    """The options `structured` builds a chat model with, for a node configured as `spec`."""
+    built: dict[str, Any] = {}
+
+    def init_chat_model(model: str, *, model_provider: str, **options: Any) -> BuiltChat:
+        built.update(model=model, provider=model_provider, **options)
+        return BuiltChat()
+
+    monkeypatch.setattr("graph.llm.init_chat_model", init_chat_model)
+    ConfiguredModels(by_node={"node": spec}, anthropic_api_key=key).structured(
+        "node", DraftVisual, think=think
+    )
+    return built
+
+
+def test_claude_gets_a_low_effort_instead_of_thinking_off_and_no_temperature(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Current Claude models always think and refuse temperature: effort is the control.
+    built = built_with(monkeypatch, "anthropic:claude-opus-5-5", think=False, key="test-key")
+
+    assert built == {
+        "model": "claude-opus-5-5",
+        "provider": "anthropic",
+        "max_tokens": CLAUDE_MAX_TOKENS,
+        "reasoning_effort": "low",
+        "api_key": "test-key",
+    }
+
+
+def test_claude_thinking_keeps_the_models_own_effort_and_the_sdk_finds_the_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built = built_with(monkeypatch, "anthropic:claude-opus-5-5", think=True)
+
+    assert built == {"model": "claude-opus-5-5", "provider": "anthropic", "max_tokens": 16_000}
+
+
+def test_ollama_keeps_temperature_zero_and_its_thinking_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built = built_with(monkeypatch, "ollama:qwen3:8b", think=False)
+
+    assert built["model"] == "qwen3:8b" and built["temperature"] == 0
+    assert built["reasoning"] is False
+
+
+def test_a_real_claude_model_accepts_these_options() -> None:
+    models = ConfiguredModels(
+        by_node={"plan_visuals": "anthropic:claude-opus-5-5"}, anthropic_api_key="test-key"
+    )
+
+    models.structured("plan_visuals", DraftVisual, think=False)  # builds, no request sent

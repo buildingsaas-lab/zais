@@ -1,11 +1,12 @@
 """Chat models per node, and structured answers that are validated and retried.
 
 Which model a node uses comes from config (`MODEL_ANALYZE`, ...), as `provider:model`, e.g.
-`ollama:qwen3:8b`. Nodes ask for a model by node name and never name one themselves.
+`ollama:qwen3:8b` or `anthropic:claude-opus-5-5`. Nodes ask for a model by node name and never
+name one themselves.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import ollama
@@ -26,6 +27,9 @@ StructuredModel = Runnable[LanguageModelInput, dict[str, Any]]
 MAX_RETRIES = 2
 # Ollama's context window, in tokens. Research prompts quote sources, which the default cuts off.
 OLLAMA_CONTEXT = 8192
+# Most tokens one Claude answer may use, its thinking included. Our answers are short JSON; the
+# default (the model's 128K maximum) would need streaming.
+CLAUDE_MAX_TOKENS = 16_000
 
 
 class StructuredOutputError(Exception):
@@ -51,25 +55,43 @@ class Models(Protocol):
 
 @dataclass(frozen=True)
 class ConfiguredModels:
-    """Models from config: `by_node` maps a node to `provider:model`; `embed` embeds sources."""
+    """Models from config: `by_node` maps a node to `provider:model`; `embed` embeds sources.
+    `anthropic_api_key` is for Claude models; empty means the SDK reads ANTHROPIC_API_KEY."""
 
     by_node: dict[str, str]
     embed: str = "ollama:qwen3-embedding:0.6b"
     ollama_url: str = "http://localhost:11434"
+    anthropic_api_key: str = field(default="", repr=False)
 
     def model_name(self, node: str) -> str:
         return self.by_node[node]
 
     def structured(self, node: str, schema: type[BaseModel], *, think: bool) -> StructuredModel:
         provider, _, model = self.model_name(node).partition(":")
-        options: dict[str, Any] = {"temperature": 0}
-        if provider == "ollama":
-            options |= {"base_url": self.ollama_url, "reasoning": think, "num_ctx": OLLAMA_CONTEXT}
-        chat = init_chat_model(model, model_provider=provider, **options)
+        chat = init_chat_model(model, model_provider=provider, **self._options(provider, think))
         return cast(
             StructuredModel,
             chat.with_structured_output(schema, method="json_schema", include_raw=True),
         )
+
+    def _options(self, provider: str, think: bool) -> dict[str, Any]:
+        if provider == "ollama":
+            return {
+                "temperature": 0,
+                "base_url": self.ollama_url,
+                "reasoning": think,
+                "num_ctx": OLLAMA_CONTEXT,
+            }
+        if provider == "anthropic":
+            # Current Claude models always think and refuse sampling settings like temperature:
+            # effort sets how much they think, so "thinking off" is the lowest effort.
+            options: dict[str, Any] = {"max_tokens": CLAUDE_MAX_TOKENS}
+            if not think:
+                options["reasoning_effort"] = "low"
+            if self.anthropic_api_key:
+                options["api_key"] = self.anthropic_api_key
+            return options
+        return {"temperature": 0}
 
     def embeddings(self) -> Embeddings:
         provider, _, model = self.embed.partition(":")
