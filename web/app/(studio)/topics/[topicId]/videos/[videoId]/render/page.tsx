@@ -103,7 +103,7 @@ async function LiveRender({ page }: { page: VideoPage }) {
               voiceHref={video.stages.voice === "done" ? null : videoHref(topic.id, video.id, "voice")}
             />
           )}
-          <LiveRenderPanel view={view} renderJob={renderJob} />
+          <LiveRenderPanel view={view} renderJob={renderJob} isVertical={Boolean(video.short)} />
         </>
       ) : (
         <StageEmpty

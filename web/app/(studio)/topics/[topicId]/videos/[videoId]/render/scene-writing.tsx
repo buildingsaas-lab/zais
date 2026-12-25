@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -39,10 +40,13 @@ export function SceneWriting({
   videoId,
   scene,
   isBusy,
+  isVertical = false,
 }: {
   videoId: string;
   scene: RenderScene;
   isBusy: boolean;
+  /** A short's scenes are 9:16: their stills stand upright. */
+  isVertical?: boolean;
 }) {
   const router = useRouter();
   const commands = useRenderCommands(videoId);
@@ -71,7 +75,10 @@ export function SceneWriting({
       </div>
 
       {scene.stills.length > 0 && (
-        <ul className="grid grid-cols-3 gap-2" aria-label={`Stills of scene ${scene.position}`}>
+        <ul
+          className={cn("grid grid-cols-3 gap-2", isVertical && "max-w-md")}
+          aria-label={`Stills of scene ${scene.position}`}
+        >
           {scene.stills.map((still, index) => (
             <li key={still}>
               {/* Small JPEGs straight from the media store: nothing for next/image to do. */}
@@ -79,7 +86,10 @@ export function SceneWriting({
               <img
                 src={still}
                 alt={`Scene ${scene.position}, ${["early", "middle", "late"][index] ?? "a moment"} on`}
-                className="aspect-video w-full rounded-md bg-zinc-950 object-cover"
+                className={cn(
+                  isVertical ? "aspect-[9/16]" : "aspect-video",
+                  "w-full rounded-md bg-zinc-950 object-cover"
+                )}
                 loading="lazy"
               />
             </li>

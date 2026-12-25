@@ -13,9 +13,10 @@ export const STAGES = [
 
 export type Stage = (typeof STAGES)[number]["key"];
 
+/** Sample videos are long videos with no shorts. */
 export type MockVideo = Omit<
   VideoSummary,
-  "plan" | "script_status" | "voice_status" | "render_status"
+  "plan" | "script_status" | "voice_status" | "render_status" | "format" | "shorts"
 > & {
   stages: Record<Stage, Status>;
   /** Runtime of the finished video, e.g. "18 min". */

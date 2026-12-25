@@ -2,6 +2,7 @@ import { cn } from "cn";
 import Link from "next/link";
 
 import { StatusDot, statusLabel } from "@/components/status";
+import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,6 +20,7 @@ type HeaderTopic = VideoPage["topic"];
 type HeaderVideo = VideoPage["video"];
 
 export function videoTitle(topic: HeaderTopic, video: HeaderVideo): string {
+  if (video.short) return video.title;
   return topic.format === "series" ? `Ep ${video.episode} · ${video.title}` : video.title;
 }
 
@@ -62,15 +64,41 @@ export function VideoHeader({
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Ep {video.episode}</BreadcrumbPage>
-          </BreadcrumbItem>
+          {video.short ? (
+            <>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href={videoHref(topic.id, video.short.parent.id, stage)}>
+                    Ep {video.short.parent.episode}
+                  </Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Short {video.episode}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          ) : (
+            <BreadcrumbItem>
+              <BreadcrumbPage>Ep {video.episode}</BreadcrumbPage>
+            </BreadcrumbItem>
+          )}
         </BreadcrumbList>
       </Breadcrumb>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[26px] font-semibold tracking-tight">{videoTitle(topic, video)}</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[26px] font-semibold tracking-tight">{videoTitle(topic, video)}</h1>
+            {video.short && (
+              <Badge variant="outline" className="text-zinc-700">
+                Short · 9:16 · from Ep {video.short.parent.episode}
+              </Badge>
+            )}
+          </div>
           <p className="mt-1 text-muted-foreground">{summary}</p>
+          {video.shorts && video.shorts.length > 0 && (
+            <ShortLinks topicId={topic.id} stage={stage} shorts={video.shorts} />
+          )}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
@@ -97,5 +125,33 @@ export function VideoHeader({
         })}
       </nav>
     </header>
+  );
+}
+
+/** A long video's shorts, one link each, to the same stage of the short. */
+function ShortLinks({
+  topicId,
+  stage,
+  shorts,
+}: {
+  topicId: string;
+  stage: Stage;
+  shorts: NonNullable<HeaderVideo["shorts"]>;
+}) {
+  return (
+    <p className="mt-1 text-[13px] text-muted-foreground">
+      {shorts.length === 1 ? "1 short" : `${shorts.length} shorts`} (9:16):{" "}
+      {shorts.map((short, index) => (
+        <span key={short.id}>
+          {index > 0 && " · "}
+          <Link
+            href={videoHref(topicId, short.id, stage)}
+            className="text-foreground underline-offset-4 hover:underline"
+          >
+            {short.title}
+          </Link>
+        </span>
+      ))}
+    </p>
   );
 }

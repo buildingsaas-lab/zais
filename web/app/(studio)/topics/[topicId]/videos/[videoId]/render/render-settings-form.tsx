@@ -30,6 +30,11 @@ const RESOLUTIONS: Option<RenderSettings["resolution"]>[] = [
   { value: "1080p", label: "1920 × 1080" },
   { value: "4k", label: "3840 × 2160" },
 ];
+/** A short renders upright: the same sizes, width and height swapped. */
+const VERTICAL_RESOLUTIONS: Option<RenderSettings["resolution"]>[] = [
+  { value: "1080p", label: "1080 × 1920" },
+  { value: "4k", label: "2160 × 3840" },
+];
 const FRAME_RATES: Option<RenderSettings["fps"]>[] = [
   { value: 30, label: "30 fps" },
   { value: 60, label: "60 fps" },
@@ -40,10 +45,12 @@ export function RenderSettingsForm({
   videoId,
   settings,
   isBusy,
+  isVertical = false,
 }: {
   videoId: string;
   settings: RenderSettings;
   isBusy: boolean;
+  isVertical?: boolean;
 }) {
   const router = useRouter();
   const commands = useRenderCommands(videoId);
@@ -81,7 +88,7 @@ export function RenderSettingsForm({
         <div className="grid grid-cols-2 gap-3">
           <SettingSelect
             label="Resolution"
-            options={RESOLUTIONS}
+            options={isVertical ? VERTICAL_RESOLUTIONS : RESOLUTIONS}
             value={settings.resolution}
             disabled={disabled}
             onChange={(resolution) => save({ resolution })}

@@ -1560,6 +1560,38 @@
         "title": "ScriptView",
         "type": "object"
       },
+      "ShortMoment": {
+        "description": "The moment of the long video's script a short was picked for.",
+        "properties": {
+          "hook": {
+            "title": "Hook",
+            "type": "string"
+          },
+          "idea": {
+            "title": "Idea",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hook",
+          "idea",
+          "why",
+          "scenes"
+        ],
+        "title": "ShortMoment",
+        "type": "object"
+      },
       "SourceKind": {
         "enum": [
           "web",
@@ -2014,10 +2046,24 @@
             "title": "Episode",
             "type": "integer"
           },
+          "format": {
+            "$ref": "#/components/schemas/VideoFormat",
+            "default": "long"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "anyOf": [
@@ -2028,6 +2074,23 @@
                 "type": "null"
               }
             ]
+          },
+          "short": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShortMoment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shorts": {
+            "items": {
+              "$ref": "#/components/schemas/VideoRef"
+            },
+            "title": "Shorts",
+            "type": "array"
           },
           "stages": {
             "$ref": "#/components/schemas/VideoStages"
@@ -2069,6 +2132,15 @@
         "title": "VideoDetail",
         "type": "object"
       },
+      "VideoFormat": {
+        "description": "A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one.",
+        "enum": [
+          "long",
+          "short"
+        ],
+        "title": "VideoFormat",
+        "type": "string"
+      },
       "VideoPlan": {
         "description": "What the episode plan says a video covers.",
         "properties": {
@@ -2092,6 +2164,31 @@
           "outline"
         ],
         "title": "VideoPlan",
+        "type": "object"
+      },
+      "VideoRef": {
+        "description": "Another video, named: a short's long video, or one of a long video's shorts.",
+        "properties": {
+          "episode": {
+            "title": "Episode",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "episode",
+          "title"
+        ],
+        "title": "VideoRef",
         "type": "object"
       },
       "VideoStages": {
@@ -2125,6 +2222,10 @@
             "title": "Episode",
             "type": "integer"
           },
+          "format": {
+            "$ref": "#/components/schemas/VideoFormat",
+            "default": "long"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2147,6 +2248,13 @@
           "script_status": {
             "$ref": "#/components/schemas/Status",
             "default": "not_started"
+          },
+          "shorts": {
+            "items": {
+              "$ref": "#/components/schemas/VideoSummary"
+            },
+            "title": "Shorts",
+            "type": "array"
           },
           "status": {
             "$ref": "#/components/schemas/Status"
@@ -2351,6 +2459,18 @@
           "alive"
         ],
         "title": "WorkerStatus",
+        "type": "object"
+      },
+      "WriteScript": {
+        "description": "How to write a video's script. `shorts`: also pick up to 3 moments for 9:16 shorts.",
+        "properties": {
+          "shorts": {
+            "default": false,
+            "title": "Shorts",
+            "type": "boolean"
+          }
+        },
+        "title": "WriteScript",
         "type": "object"
       }
     }
@@ -3202,7 +3322,7 @@
         ]
       },
       "post": {
-        "description": "Start writing the script; it pauses for your review when written.",
+        "description": "Start writing the script; it pauses for your review when written. With `shorts`, up to 3\nmoments of the first draft are picked for 9:16 shorts, each written as its own script.",
         "operationId": "write_script_videos__video_id__script_post",
         "parameters": [
           {
@@ -3216,6 +3336,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WriteScript"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {

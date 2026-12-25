@@ -291,7 +291,8 @@ export interface paths {
         put?: never;
         /**
          * Write Script
-         * @description Start writing the script; it pauses for your review when written.
+         * @description Start writing the script; it pauses for your review when written. With `shorts`, up to 3
+         *     moments of the first draft are picked for 9:16 shorts, each written as its own script.
          */
         post: operations["write_script_videos__video_id__script_post"];
         delete?: never;
@@ -978,6 +979,20 @@ export interface components {
             video_id: string;
         };
         /**
+         * ShortMoment
+         * @description The moment of the long video's script a short was picked for.
+         */
+        ShortMoment: {
+            /** Hook */
+            hook: string;
+            /** Idea */
+            idea: string;
+            /** Scenes */
+            scenes: number[];
+            /** Why */
+            why: string;
+        };
+        /**
          * SourceKind
          * @enum {string}
          */
@@ -1186,12 +1201,18 @@ export interface components {
         VideoDetail: {
             /** Episode */
             episode: number;
+            /** @default long */
+            format: components["schemas"]["VideoFormat"];
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            parent?: components["schemas"]["VideoRef"] | null;
             plan: components["schemas"]["VideoPlan"] | null;
+            short?: components["schemas"]["ShortMoment"] | null;
+            /** Shorts */
+            shorts?: components["schemas"]["VideoRef"][];
             stages: components["schemas"]["VideoStages"];
             /** Title */
             title: string;
@@ -1205,6 +1226,12 @@ export interface components {
             topic_title: string;
         };
         /**
+         * VideoFormat
+         * @description A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one.
+         * @enum {string}
+         */
+        VideoFormat: "long" | "short";
+        /**
          * VideoPlan
          * @description What the episode plan says a video covers.
          */
@@ -1213,6 +1240,21 @@ export interface components {
             outcomes: string[];
             /** Outline */
             outline: string[];
+        };
+        /**
+         * VideoRef
+         * @description Another video, named: a short's long video, or one of a long video's shorts.
+         */
+        VideoRef: {
+            /** Episode */
+            episode: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * VideoStages
@@ -1231,6 +1273,8 @@ export interface components {
         VideoSummary: {
             /** Episode */
             episode: number;
+            /** @default long */
+            format: components["schemas"]["VideoFormat"];
             /**
              * Id
              * Format: uuid
@@ -1241,6 +1285,8 @@ export interface components {
             render_status: components["schemas"]["Status"];
             /** @default not_started */
             script_status: components["schemas"]["Status"];
+            /** Shorts */
+            shorts?: components["schemas"]["VideoSummary"][];
             status: components["schemas"]["Status"];
             /** Title */
             title: string;
@@ -1330,6 +1376,17 @@ export interface components {
              * @description Workers that sent a heartbeat in the last 30 s
              */
             alive: number;
+        };
+        /**
+         * WriteScript
+         * @description How to write a video's script. `shorts`: also pick up to 3 moments for 9:16 shorts.
+         */
+        WriteScript: {
+            /**
+             * Shorts
+             * @default false
+             */
+            shorts: boolean;
         };
     };
     responses: never;
@@ -1990,7 +2047,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WriteScript"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

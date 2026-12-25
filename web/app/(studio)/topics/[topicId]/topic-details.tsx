@@ -245,21 +245,53 @@ function currentStage(video: VideoSummary): { stage: Stage; status: Status; labe
   return { stage: "render", status: video.render_status, label: RENDER_STATUS[video.render_status] };
 }
 
-/** A planned video: its title, what a viewer can do after watching, and where it is. */
+/** A planned video: its title, what a viewer can do after watching, and where it is; then
+ * its shorts, if it has any. */
 function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary }) {
   const { stage, status, label } = currentStage(video);
+  const shorts = video.shorts ?? [];
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
+    <li className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
+          <Link
+            href={videoHref(topicId, video.id, stage)}
+            className="font-medium underline-offset-4 hover:underline"
+          >
+            <span className="text-muted-foreground">{video.episode}.</span> {video.title}
+          </Link>
+          {video.plan && (
+            <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
+          )}
+        </div>
+        <StatusBadge status={status}>{label}</StatusBadge>
+      </div>
+      {shorts.length > 0 && (
+        <ol aria-label={`Shorts from video ${video.episode}`} className="flex flex-col gap-2 border-l-2 pl-4">
+          {shorts.map((short) => (
+            <PlannedShort key={short.id} topicId={topicId} short={short} />
+          ))}
+        </ol>
+      )}
+    </li>
+  );
+}
+
+/** One short of a planned video: 9:16, its title and where it is. */
+function PlannedShort({ topicId, short }: { topicId: string; short: VideoSummary }) {
+  const { stage, status, label } = currentStage(short);
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-2">
+        <Badge variant="outline" className="text-zinc-700">
+          Short · 9:16
+        </Badge>
         <Link
-          href={videoHref(topicId, video.id, stage)}
-          className="font-medium underline-offset-4 hover:underline"
+          href={videoHref(topicId, short.id, stage)}
+          className="min-w-0 text-sm font-medium underline-offset-4 hover:underline"
         >
-          <span className="text-muted-foreground">{video.episode}.</span> {video.title}
+          {short.title}
         </Link>
-        {video.plan && (
-          <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
-        )}
       </div>
       <StatusBadge status={status}>{label}</StatusBadge>
     </li>

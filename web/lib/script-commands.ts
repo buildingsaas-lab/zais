@@ -25,7 +25,9 @@ export function useScriptCommands(videoId: string) {
 
   return {
     isPending,
-    write: () => send(() => api.POST("/videos/{video_id}/script", path)),
+    /** With `shorts`, Claude also picks up to 3 moments to write as 9:16 shorts. */
+    write: (shorts = false) =>
+      send(() => api.POST("/videos/{video_id}/script", { ...path, body: { shorts } })),
     approve: () =>
       send(() => api.POST("/videos/{video_id}/script/review", { ...path, body: { action: "approve", note: "" } })),
     requestChanges: (note: string) =>

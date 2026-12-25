@@ -19,6 +19,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { JobDetail, RenderScene, RenderView } from "@/lib/api";
 import { formatTimestamp, sceneNumber } from "@/lib/format";
 
+/** The player and stills' shape: a short is 9:16, shown no wider than a phone. */
+export function frameClass(isVertical: boolean): string {
+  return isVertical ? "mx-auto aspect-[9/16] w-full max-w-sm" : "aspect-video w-full";
+}
+
 /**
  * A video's render: the latest MP4 (or the selected scene's still, before the first render), the
  * scene timeline and word timings, the selected scene as written (with a note to rewrite it),
@@ -27,9 +32,11 @@ import { formatTimestamp, sceneNumber } from "@/lib/format";
 export function LiveRenderPanel({
   view,
   renderJob,
+  isVertical,
 }: {
   view: RenderView;
   renderJob: JobDetail | null;
+  isVertical: boolean;
 }) {
   const player = useRef<HTMLVideoElement>(null);
   const [selectedId, setSelectedId] = useState(view.scenes[0]?.scene_id);
@@ -68,10 +75,10 @@ export function LiveRenderPanel({
               controls
               preload="metadata"
               onTimeUpdate={(event) => follow(event.currentTarget.currentTime)}
-              className="aspect-video w-full rounded-md bg-zinc-950"
+              className={cn(frameClass(isVertical), "rounded-md bg-zinc-950")}
             />
           ) : (
-            <ScenePreview scene={selected} />
+            <ScenePreview scene={selected} isVertical={isVertical} />
           )}
 
           <section aria-labelledby="timeline-heading" className="flex flex-col gap-2">
@@ -121,6 +128,7 @@ export function LiveRenderPanel({
             videoId={view.video_id}
             scene={selected}
             isBusy={isBusy}
+            isVertical={isVertical}
           />
         </CardContent>
       </Card>
@@ -130,6 +138,7 @@ export function LiveRenderPanel({
           videoId={view.video_id}
           settings={view.settings}
           isBusy={isBusy}
+          isVertical={isVertical}
         />
         {renderJob ? (
           <LiveCriticLog key={renderJob.id} job={renderJob} />
@@ -144,7 +153,7 @@ export function LiveRenderPanel({
 }
 
 /** Before the first render: the selected scene's middle still, or its headline until written. */
-function ScenePreview({ scene }: { scene: RenderScene }) {
+function ScenePreview({ scene, isVertical }: { scene: RenderScene; isVertical: boolean }) {
   const still = scene.stills[Math.floor(scene.stills.length / 2)];
   const label = scene.writer ? writerLabel(scene.writer) : "Not written yet";
   if (still) {
@@ -154,7 +163,7 @@ function ScenePreview({ scene }: { scene: RenderScene }) {
       <img
         src={still}
         alt={`Scene ${scene.position} as written: ${scene.summary || scene.headline}`}
-        className="aspect-video w-full rounded-md bg-zinc-950 object-cover"
+        className={cn(frameClass(isVertical), "rounded-md bg-zinc-950 object-cover")}
       />
     );
   }
@@ -162,7 +171,10 @@ function ScenePreview({ scene }: { scene: RenderScene }) {
     <div
       role="img"
       aria-label={`Scene ${scene.position}: ${label}. ${scene.headline}`}
-      className="flex aspect-video flex-col justify-end gap-3 rounded-md bg-zinc-950 p-6 text-zinc-50 sm:p-8"
+      className={cn(
+        frameClass(isVertical),
+        "flex flex-col justify-end gap-3 rounded-md bg-zinc-950 p-6 text-zinc-50 sm:p-8"
+      )}
     >
       <span className="font-mono text-[13px] text-zinc-300">
         {scene.section} · Scene {sceneNumber(scene.position)} · {label}
