@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from api.db.models import Fact, JobKind, Topic, TopicSource, Verdict, Video
 from api.deps import RedisClient, Session
 from api.jobs import latest_job, latest_video_job, script_status, start_job
+from api.render import render_stage
 from api.schemas.research import ResearchSummary
 from api.schemas.topics import TopicCreate, TopicDetail, TopicSummary
 from api.voiceover import voice_stage
@@ -58,6 +59,7 @@ async def get_topic(topic_id: uuid.UUID, session: Session) -> TopicDetail:
         job = await latest_video_job(session, video.id, JobKind.WRITE_SCRIPT)
         video.script_status = script_status(job)
         video.voice_status = await voice_stage(session, rows[video.id])
+        video.render_status = await render_stage(session, rows[video.id])
     return detail.model_copy(
         update={
             "analysis_job_id": analysis.id if analysis else None,

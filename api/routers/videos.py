@@ -15,6 +15,7 @@ from api.jobs import (
     script_status,
     start_job,
 )
+from api.render import render_stage
 from api.schemas.jobs import JobSummary
 from api.schemas.topics import VideoPlan
 from api.schemas.videos import (
@@ -55,7 +56,11 @@ async def get_video(video_id: uuid.UUID, session: Session) -> VideoDetail:
         episode=video.episode,
         title=video.title,
         plan=VideoPlan.model_validate(video.plan) if video.plan else None,
-        stages=VideoStages(script=script_status(job), voice=await voice_stage(session, video)),
+        stages=VideoStages(
+            script=script_status(job),
+            voice=await voice_stage(session, video),
+            render=await render_stage(session, video),
+        ),
     )
 
 

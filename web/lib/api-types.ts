@@ -21,27 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/jobs/render-demo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Render Demo
-         * @description Start a dummy render job for the Render screen's critic log. Replaced by real renders
-         *     (`POST /videos/{id}/renders`) in M8, once videos live in the database.
-         */
-        post: operations["start_render_demo_jobs_render_demo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -197,6 +176,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{video_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Render */
+        get: operations["get_render_videos__video_id__render_get"];
+        put?: never;
+        /**
+         * Make Render
+         * @description Render the video once every scene has a current plan and clip.
+         */
+        post: operations["make_render_videos__video_id__render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/render/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Render Settings
+         * @description Save how the video renders. Any change makes the last render stale.
+         */
+        put: operations["save_render_settings_videos__video_id__render_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/videos/{video_id}/scenes/{scene_id}": {
         parameters: {
             query?: never;
@@ -216,6 +236,27 @@ export interface paths {
          *     gets a new hash, so only this scene's voiceover clip and render go stale.
          */
         patch: operations["edit_scene_videos__video_id__scenes__scene_id__patch"];
+        trace?: never;
+    };
+    "/videos/{video_id}/scenes/{scene_id}/visual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Scene Visual
+         * @description Save a reviewed plan: edited code, labels or points, or another design. The same rules as
+         *     the planner's apply, so what is saved fits the frame.
+         */
+        put: operations["save_scene_visual_videos__video_id__scenes__scene_id__visual_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/videos/{video_id}/script": {
@@ -253,6 +294,26 @@ export interface paths {
          * @description Approve the script, or ask for changes (with a note). The script job carries on.
          */
         post: operations["review_script_videos__video_id__script_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/visuals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Visuals
+         * @description Plan the scenes whose plan is missing or stale. Plans that still match are kept.
+         */
+        post: operations["plan_visuals_videos__video_id__visuals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -324,6 +385,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ChartBar */
+        ChartBar: {
+            /** Label */
+            label: string;
+            /** Source Id */
+            source_id: string;
+            /** Value */
+            value: number;
+        };
         /** ClaimOut */
         ClaimOut: {
             /**
@@ -361,6 +431,17 @@ export interface components {
             voice: string;
             /** Words */
             words: components["schemas"]["WordTiming"][];
+        };
+        /** CriticEntry */
+        CriticEntry: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
         };
         /**
          * DecisionEvent
@@ -400,6 +481,21 @@ export interface components {
             score: number;
             /** Value */
             value: string;
+        };
+        /**
+         * FlowEdge
+         * @description An arrow between two flowchart nodes, by their number (1 for the first node).
+         */
+        FlowEdge: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Source */
+            source: number;
+            /** Target */
+            target: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -469,7 +565,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "analyze_topic" | "write_script" | "voiceover" | "render";
+        JobKind: "analyze_topic" | "write_script" | "voiceover" | "plan_visuals" | "render";
         /**
          * JobResume
          * @description Continue a job that paused over budget, with a higher budget.
@@ -593,15 +689,121 @@ export interface components {
             type: "render_attempt";
         };
         /**
-         * RenderDemoCreate
-         * @description Start a dummy render job (until real renders land in M8).
+         * RenderBackend
+         * @enum {string}
          */
-        RenderDemoCreate: {
+        RenderBackend: "hyperframes" | "remotion";
+        /** RenderOut */
+        RenderOut: {
+            /** Attempt */
+            attempt: number;
             /**
-             * Scene Position
-             * @default 2
+             * Created At
+             * Format: date-time
              */
-            scene_position: number;
+            created_at: string;
+            /** Critic Log */
+            critic_log: components["schemas"]["CriticEntry"][];
+            /** Current */
+            current: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Attempts */
+            max_attempts: number;
+            status: components["schemas"]["Status"];
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Video Url */
+            video_url: string | null;
+        };
+        /** RenderScene */
+        RenderScene: {
+            /** Duration */
+            duration: number | null;
+            /** Headline */
+            headline: string;
+            /** Narration */
+            narration: string;
+            plan: components["schemas"]["SceneVisualPlan"] | null;
+            /**
+             * Plan State
+             * @enum {string}
+             */
+            plan_state: "missing" | "stale" | "ready";
+            /** Position */
+            position: number;
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /** Section */
+            section: string;
+            /** Start */
+            start: number | null;
+            /**
+             * Suggested
+             * @enum {string}
+             */
+            suggested: "title_card" | "code" | "diagram" | "chart" | "screen";
+            /** Title */
+            title: string;
+            /** Voice Start */
+            voice_start: number | null;
+            /** Words */
+            words: components["schemas"]["WordTiming"][];
+        };
+        /**
+         * RenderSettings
+         * @description How a video renders. Saved on the video; an empty dict means these defaults.
+         */
+        RenderSettings: {
+            /** @default hyperframes */
+            backend: components["schemas"]["RenderBackend"];
+            /**
+             * Fps
+             * @default 30
+             * @enum {integer}
+             */
+            fps: 30 | 60;
+            /**
+             * Quality
+             * @default standard
+             * @enum {string}
+             */
+            quality: "draft" | "standard" | "high";
+            /**
+             * Resolution
+             * @default 1080p
+             * @enum {string}
+             */
+            resolution: "1080p" | "4k";
+        };
+        /** RenderView */
+        RenderView: {
+            /** Blockers */
+            blockers: string[];
+            /** Can Render */
+            can_render: boolean;
+            plan_job: components["schemas"]["JobSummary"] | null;
+            render: components["schemas"]["RenderOut"] | null;
+            render_job: components["schemas"]["JobSummary"] | null;
+            /** Scenes */
+            scenes: components["schemas"]["RenderScene"][];
+            /** Script Approved */
+            script_approved: boolean;
+            settings: components["schemas"]["RenderSettings"];
+            status: components["schemas"]["Status"];
+            /** To Plan */
+            to_plan: number;
+            /**
+             * Video Id
+             * Format: uuid
+             */
+            video_id: string;
         };
         /** ResearchFact */
         ResearchFact: {
@@ -754,6 +956,52 @@ export interface components {
          * @enum {string}
          */
         SceneVisual: "title_card" | "code" | "diagram" | "chart" | "screen";
+        /**
+         * SceneVisualPlan
+         * @description A scene's plan as saved and reviewed: chart values carry the source they came from.
+         */
+        SceneVisualPlan: {
+            /** Bars */
+            bars?: components["schemas"]["ChartBar"][];
+            /** Code */
+            code?: string[];
+            /** Code Before */
+            code_before?: string[];
+            /**
+             * Design
+             * @enum {string}
+             */
+            design: "title" | "points" | "code" | "code_focus" | "diff" | "flow" | "chart";
+            /** Edges */
+            edges?: components["schemas"]["FlowEdge"][];
+            /**
+             * Emphasis
+             * @default
+             */
+            emphasis: string;
+            /** Focus */
+            focus?: number[];
+            /**
+             * Language
+             * @default python
+             * @enum {string}
+             */
+            language: "python" | "typescript" | "bash" | "text";
+            /** Nodes */
+            nodes?: string[];
+            /** Points */
+            points?: string[];
+            /**
+             * Text Scale
+             * @default 1
+             */
+            text_scale: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
         /** ScriptView */
         ScriptView: {
             /** Can Edit */
@@ -1013,7 +1261,7 @@ export interface components {
         };
         /**
          * VideoStages
-         * @description Where each stage of the video is. The script and voiceover run for real so far (M7).
+         * @description Where each stage of the video is. The script, voiceover and render run for real (M8).
          */
         VideoStages: {
             /** @default not_started */
@@ -1034,6 +1282,8 @@ export interface components {
              */
             id: string;
             plan: components["schemas"]["VideoPlan"] | null;
+            /** @default not_started */
+            render_status: components["schemas"]["Status"];
             /** @default not_started */
             script_status: components["schemas"]["Status"];
             status: components["schemas"]["Status"];
@@ -1151,39 +1401,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
-    start_render_demo_jobs_render_demo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RenderDemoCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1529,6 +1746,124 @@ export interface operations {
             };
         };
     };
+    get_render_videos__video_id__render_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_render_videos__video_id__render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_render_settings_videos__video_id__render_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     edit_scene_videos__video_id__scenes__scene_id__patch: {
         parameters: {
             query?: never;
@@ -1552,6 +1887,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_scene_visual_videos__video_id__scenes__scene_id__visual_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneVisualPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
                 };
             };
             /** @description Video not found */
@@ -1670,6 +2048,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobSummary"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_visuals_videos__video_id__visuals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
                 };
             };
             /** @description Video not found */

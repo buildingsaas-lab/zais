@@ -63,6 +63,9 @@ class Video(IdMixin, TimestampMixin, Base):
     # How the narration is spoken: provider, voice, speed, scene gap (api/schemas/voiceover.py).
     # Empty means the defaults.
     voice_settings: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # How the video renders: quality, frame rate, resolution (api/schemas/render.py).
+    # Empty means the defaults.
+    render_settings: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
 
     topic: Mapped[Topic] = relationship(back_populates="videos")
     scenes: Mapped[list["Scene"]] = relationship(
@@ -95,6 +98,10 @@ class Scene(IdMixin, TimestampMixin, Base):
     claims: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
     # Narration sentences that state a fact no claim covers: flagged for review, never fact.
     flagged_sentences: Mapped[list[str]] = mapped_column(default=list, server_default="{}")
+    # What the scene shows on screen (graph/schemas.py SceneVisualPlan); None until planned.
+    visual_plan: Mapped[dict[str, Any] | None]
+    # The narration_hash the plan was made from: a plan from a different hash is stale.
+    visual_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")
     status: Mapped[Status] = status_column()
 
     video: Mapped[Video] = relationship(back_populates="scenes")

@@ -12,7 +12,7 @@ from api.status import Status
 
 
 class VideoStages(BaseModel):
-    """Where each stage of the video is. The script and voiceover run for real so far (M7)."""
+    """Where each stage of the video is. The script, voiceover and render run for real (M8)."""
 
     script: Status
     voice: Status = Status.NOT_STARTED

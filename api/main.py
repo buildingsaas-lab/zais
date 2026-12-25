@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from api.config import Settings, get_settings
 from api.db.session import make_engine, make_sessionmaker
-from api.routers import jobs, research, topics, videos, voiceover, workers
+from api.routers import jobs, render, research, topics, videos, voiceover, workers
 from api.storage import S3Store
 from workers.queue import connect_redis
 
@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(research.router)
     app.include_router(videos.router)
     app.include_router(voiceover.router)
+    app.include_router(render.router)
     app.include_router(jobs.router)
     app.include_router(workers.router)
     return app

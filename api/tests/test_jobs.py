@@ -144,11 +144,3 @@ def test_only_a_job_paused_over_budget_can_resume(client: TestClient) -> None:
     response = client.post(f"/jobs/{job_id}/resume", json={"budget_usd": 2})
 
     assert response.status_code == 409
-
-
-def test_render_demo_queues_a_render_job(client: TestClient) -> None:
-    response = client.post("/jobs/render-demo", json={"scene_position": 3})
-
-    assert response.status_code == 201
-    assert response.json()["kind"] == "render"
-    assert response.json()["topic_id"] is None

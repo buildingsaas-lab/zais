@@ -42,6 +42,7 @@ class VideoSummary(BaseModel):
     script_status: Status = Status.NOT_STARTED
     # Where its voiceover is: not started, being made, a clip to redo or check, done.
     voice_status: Status = Status.NOT_STARTED
+    render_status: Status = Status.NOT_STARTED
 
 
 class TopicSummary(BaseModel):
