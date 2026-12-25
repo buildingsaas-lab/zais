@@ -1,16 +1,16 @@
-"""API models for the Render tab: each scene's visual plan, the render settings, the latest render
-and its critic log."""
+"""API models for the Render tab: each scene as its writer wrote it, the render settings, the
+latest render and its critic log."""
 
 import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.db.models import RenderBackend
 from api.schemas.jobs import JobSummary
 from api.status import Status
-from graph.schemas import SceneVisual, SceneVisualPlan
+from graph.schemas import SceneVisual
 from voice.timestamps import WordTiming
 
 
@@ -25,8 +25,8 @@ class RenderSettings(BaseModel):
     resolution: Literal["1080p", "4k"] = "1080p"
 
 
-# missing: never planned; stale: planned from narration that has since changed.
-PlanState = Literal["missing", "stale", "ready"]
+# missing: never written; stale: written for a narration or clip that has since changed.
+VisualState = Literal["missing", "stale", "ready"]
 
 
 class RenderScene(BaseModel):
@@ -37,8 +37,14 @@ class RenderScene(BaseModel):
     headline: str
     narration: str
     suggested: SceneVisual  # the visual the script writer asked for
-    plan: SceneVisualPlan | None
-    plan_state: PlanState
+    visual_state: VisualState
+    # Who wrote it (`claude-code:claude-opus-5-5`, `anthropic:...`, or `title_card` when no
+    # writer could), what it shows in a sentence, and the creator's direction for it.
+    writer: str
+    summary: str
+    note: str
+    stills: list[str]  # links to a few frames of the scene as written
+    can_write: bool  # its voiceover clip is ready, so it can be written
     # The scene's place in the video, once every clip is ready (seconds): when its picture
     # starts, when its voice starts (scene 1 has a lead-in), and how long the picture lasts.
     start: float | None
@@ -70,12 +76,23 @@ class RenderView(BaseModel):
     video_id: uuid.UUID
     status: Status
     script_approved: bool
-    plan_job: JobSummary | None
+    scene_job: JobSummary | None
     render_job: JobSummary | None
     settings: RenderSettings
     scenes: list[RenderScene]
     render: RenderOut | None
-    to_plan: int  # scenes whose plan is missing or stale
+    to_write: int  # scenes that can be written and are missing or stale
+    # The scene writers in the order they are tried, as `provider:model`.
+    writers: list[str]
+    # The most writing `to_write` scenes may cost through the API, if Claude Code can't.
+    write_budget_usd: float
     can_render: bool
     # Why the video can't render yet, in words for the page.
     blockers: list[str]
+
+
+class RewriteScene(BaseModel):
+    """Write one scene again, changing it as the note says. The note stays with the scene and is
+    given to its writer every time; an empty note clears it."""
+
+    note: str = Field(default="", max_length=1000)

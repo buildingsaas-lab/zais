@@ -14,7 +14,7 @@ class JobKind(StrEnum):
     ANALYZE_TOPIC = "analyze_topic"
     WRITE_SCRIPT = "write_script"
     VOICEOVER = "voiceover"
-    PLAN_VISUALS = "plan_visuals"
+    WRITE_SCENES = "write_scenes"
     RENDER = "render"
 
 

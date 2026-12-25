@@ -1,20 +1,22 @@
-"""The render stage: are the visual plans and clips ready, and is the latest render current?
+"""The render stage: are the scenes written and the clips ready, and is the latest render current?
 
-A render is current while hash(composition) of the scenes as they are now matches the one it
-was made from. The API composes in memory (no audio is downloaded: clips are named by their
-content-hashed media key), so any edit to a scene, its plan, its clip or the render settings
-makes the render stale.
+A scene is written for its narration, its clip and where its voice starts (its key, below): a new
+narration or clip makes it stale until it is written again. A render is current while
+hash(composition) of the scenes as they are now matches the one it was made from. The API
+composes in memory (no audio is downloaded: clips are named by their content-hashed media key),
+so any edit to a scene, its clip or the render settings makes the render stale.
 """
 
+import hashlib
 import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Clip, Job, JobKind, Render, Scene, Source, StopReason, Video
+from api.db.models import Clip, Job, JobKind, Render, Scene, StopReason, Video
 from api.jobs import latest_video_job
-from api.schemas.render import PlanState, RenderSettings
+from api.schemas.render import RenderSettings, VisualState
 from api.schemas.voiceover import VoiceSettings
 from api.status import Status
 from api.voiceover import (
@@ -25,15 +27,20 @@ from api.voiceover import (
     video_scenes,
     voice_settings,
 )
-from graph.schemas import SceneVisualPlan
 from render.composition import Composition, VideoScene, compose, render_key
 from render.hyperframes_backend import VERSION
 from render.renderer import OutputSettings
 from render.theme import BUILDING_SAAS
+from render.timing import LEAD_IN
+from render.writer import STILLS_AT
 from voice.timestamps import WordTiming
 
 MAX_TRIES = 3  # the render critic's cap
 GOOD_CLIPS = {Status.DONE, Status.NEEDS_YOU}  # a clip worth a listen still renders
+# What one scene costs when the API writes it (a write and a fix), from the M8 test: the
+# budget a write_scenes job gets is this per scene, plus room. Claude Code on a plan costs $0.
+API_SCENE_USD = 0.40
+BUDGET_ROOM = 1.5
 
 
 def render_settings(video: Video) -> RenderSettings:
@@ -44,16 +51,6 @@ def output_settings(settings: RenderSettings) -> OutputSettings:
     return OutputSettings(
         quality=settings.quality, fps=settings.fps, resolution=settings.resolution
     )
-
-
-def scene_plan(scene: Scene) -> SceneVisualPlan | None:
-    return SceneVisualPlan.model_validate(scene.visual_plan) if scene.visual_plan else None
-
-
-def plan_state(scene: Scene) -> PlanState:
-    if scene.visual_plan is None:
-        return "missing"
-    return "ready" if scene.visual_hash == scene.narration_hash else "stale"
 
 
 def clip_audio(scene: Scene, clip: Clip | None, voice: VoiceSettings) -> tuple[str, float] | None:
@@ -69,6 +66,51 @@ def clip_ready(scene: Scene, clip: Clip | None, voice: VoiceSettings) -> bool:
     return clip_audio(scene, clip, voice) is not None
 
 
+def scene_key(scene: Scene, clip_key: str, first: bool) -> str:
+    """What a scene is written for: its narration, its clip (by content) and where its voice
+    starts in the scene (scene 1 has a lead-in). The gap after it may change freely."""
+    offset = LEAD_IN if first else 0.0
+    return hashlib.sha256(f"{scene.narration_hash}\n{clip_key}\n{offset:.3f}".encode()).hexdigest()
+
+
+def scene_keys(
+    scenes: Sequence[Scene], clips: dict[uuid.UUID, Clip], voice: VoiceSettings
+) -> dict[uuid.UUID, str | None]:
+    """Each scene's key, or None while its clip isn't ready (it can't be written yet)."""
+    keys: dict[uuid.UUID, str | None] = {}
+    for number, scene in enumerate(scenes):
+        audio = clip_audio(scene, clips.get(scene.id), voice)
+        keys[scene.id] = scene_key(scene, audio[0], number == 0) if audio else None
+    return keys
+
+
+def visual_state(scene: Scene, key: str | None) -> VisualState:
+    if scene.visual_html is None:
+        return "missing"
+    return "ready" if key is not None and scene.visual_key == key else "stale"
+
+
+def to_write(
+    scenes: Sequence[Scene], clips: dict[uuid.UUID, Clip], voice: VoiceSettings
+) -> list[Scene]:
+    """Scenes whose clip is ready and whose file is missing or stale."""
+    keys = scene_keys(scenes, clips, voice)
+    return [s for s in scenes if keys[s.id] and visual_state(s, keys[s.id]) != "ready"]
+
+
+def write_budget(count: int) -> float:
+    """A write_scenes job's budget: the API price of `count` scenes, with room."""
+    return round(count * API_SCENE_USD * BUDGET_ROOM, 2)
+
+
+def still_keys(html: str | None) -> list[str]:
+    """Where a written scene's stills are stored: named by its file's content."""
+    if html is None:
+        return []
+    digest = hashlib.sha256(html.encode()).hexdigest()[:24]
+    return [f"scenes/{digest}/still-{number}.jpg" for number in range(len(STILLS_AT))]
+
+
 async def latest_render(session: AsyncSession, video_id: uuid.UUID) -> Render | None:
     render: Render | None = await session.scalar(
         select(Render)
@@ -79,45 +121,28 @@ async def latest_render(session: AsyncSession, video_id: uuid.UUID) -> Render | 
     return render
 
 
-async def source_titles(session: AsyncSession, scenes: Sequence[Scene]) -> dict[str, str]:
-    """Titles of the sources chart values come from, for the chart's source line."""
-    ids = {
-        bar.source_id
-        for scene in scenes
-        if (plan := scene_plan(scene)) and plan.design == "chart"
-        for bar in plan.bars
-    }
-    if not ids:
-        return {}
-    rows = await session.execute(
-        select(Source.id, Source.title).where(Source.id.in_([uuid.UUID(i) for i in ids]))
-    )
-    return {str(source_id): title for source_id, title in rows.all()}
-
-
 def render_scenes(
-    scenes: Sequence[Scene],
-    clips: dict[uuid.UUID, Clip],
-    voice: VoiceSettings,
-    titles: dict[str, str],
+    scenes: Sequence[Scene], clips: dict[uuid.UUID, Clip], voice: VoiceSettings
 ) -> list[VideoScene] | None:
-    """The scenes as the renderer takes them, or None while a plan or a clip isn't ready."""
+    """The scenes as the renderer takes them, or None while a scene or a clip isn't ready."""
+    keys = scene_keys(scenes, clips, voice)
     ready = []
     for scene in scenes:
-        clip, plan = clips.get(scene.id), scene_plan(scene)
+        clip = clips.get(scene.id)
         audio = clip_audio(scene, clip, voice)
-        if clip is None or audio is None or plan is None or plan_state(scene) != "ready":
+        if clip is None or audio is None or scene.visual_html is None:
+            return None
+        if visual_state(scene, keys[scene.id]) != "ready":
             return None
         key, duration = audio
         ready.append(
             VideoScene(
                 section=scene.section,
                 headline=scene.on_screen_text,
-                plan=plan,
+                html=scene.visual_html,
                 audio_key=key,
                 clip_duration=duration,
                 words=[WordTiming.model_validate(timing) for timing in clip.word_timings or []],
-                sources=titles,
             )
         )
     return ready
@@ -144,22 +169,23 @@ def blockers(
         return ["Approve the script first."]
     if missing := sum(not clip_ready(scene, clips.get(scene.id), voice) for scene in scenes):
         reasons.append(f"{missing} of {len(scenes)} voiceover clips aren't ready or up to date.")
-    if unplanned := sum(plan_state(scene) != "ready" for scene in scenes):
-        reasons.append(f"{unplanned} of {len(scenes)} scenes need a visual plan.")
+    keys = scene_keys(scenes, clips, voice)
+    if unwritten := sum(visual_state(scene, keys[scene.id]) != "ready" for scene in scenes):
+        reasons.append(f"{unwritten} of {len(scenes)} scenes need writing.")
     return reasons
 
 
 def render_status(
     approved: bool,
-    plan_job: Job | None,
+    scene_job: Job | None,
     render_job: Job | None,
     render: Render | None,
     key: str | None,
-    plans_ready: bool,
+    scenes_ready: bool,
 ) -> Status:
     if not approved:
         return Status.NOT_STARTED
-    if is_busy(plan_job) or is_busy(render_job):
+    if is_busy(scene_job) or is_busy(render_job):
         return Status.RUNNING
     if render is not None:
         if render.status == Status.FAILED:
@@ -167,9 +193,9 @@ def render_status(
         if key is not None and render.composition_hash == key:
             return render.status  # done, or needs_you when the critic flagged something
         return Status.NEEDS_YOU  # something changed since: re-render
-    if plan_job is not None and plan_job.stop_reason == StopReason.ERROR:
+    if scene_job is not None and scene_job.stop_reason == StopReason.ERROR:
         return Status.FAILED
-    return Status.NEEDS_YOU if plans_ready else Status.NOT_STARTED
+    return Status.NEEDS_YOU if scenes_ready else Status.NOT_STARTED
 
 
 async def render_stage(session: AsyncSession, video: Video) -> Status:
@@ -177,13 +203,13 @@ async def render_stage(session: AsyncSession, video: Video) -> Status:
     scenes = await video_scenes(session, video.id)
     clips = await latest_clips(session, scenes)
     voice = voice_settings(video)
-    ready = render_scenes(scenes, clips, voice, await source_titles(session, scenes))
+    ready = render_scenes(scenes, clips, voice)
     composition = composition_of(ready, voice) if ready else None
     return render_status(
         approved=script_approved(scenes),
-        plan_job=await latest_video_job(session, video.id, JobKind.PLAN_VISUALS),
+        scene_job=await latest_video_job(session, video.id, JobKind.WRITE_SCENES),
         render_job=await latest_video_job(session, video.id, JobKind.RENDER),
         render=await latest_render(session, video.id),
         key=current_key(composition, render_settings(video)),
-        plans_ready=all(plan_state(scene) == "ready" for scene in scenes),
+        scenes_ready=ready is not None,
     )

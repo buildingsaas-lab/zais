@@ -2,7 +2,7 @@ import uuid
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.db.base import Base, IdMixin, TimestampMixin, enum_type, status_column
@@ -98,10 +98,17 @@ class Scene(IdMixin, TimestampMixin, Base):
     claims: Mapped[list[dict[str, Any]]] = mapped_column(default=list, server_default="[]")
     # Narration sentences that state a fact no claim covers: flagged for review, never fact.
     flagged_sentences: Mapped[list[str]] = mapped_column(default=list, server_default="{}")
-    # What the scene shows on screen (graph/schemas.py SceneVisualPlan); None until planned.
-    visual_plan: Mapped[dict[str, Any] | None]
-    # The narration_hash the plan was made from: a plan from a different hash is stale.
-    visual_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    # The scene's HyperFrames file (render/writer.py); None until it is written.
+    visual_html: Mapped[str | None] = mapped_column(Text)
+    # What it was written for (api/render.py scene_key): narration, clip and timing. A scene
+    # written for another key is stale.
+    visual_key: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    # Who wrote it, as `provider:model` ("claude-code:claude-opus-5-5"), or "title_card".
+    visual_writer: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # The writer's sentence on what the scene shows.
+    visual_summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # The creator's direction for this scene, given to its writer every time.
+    visual_note: Mapped[str] = mapped_column(Text, default="", server_default="")
     status: Mapped[Status] = status_column()
 
     video: Mapped[Video] = relationship(back_populates="scenes")
