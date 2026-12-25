@@ -28,7 +28,8 @@ research pack; each video owns its scenes, audio clips, renders and repurposed a
 - API: FastAPI (Python 3.12), SSE for job progress
 - Agents: LangChain v1 + LangGraph (StateGraph, `Send`, `interrupt`, Postgres checkpointer), LangSmith tracing
 - LLM: local `qwen3:8b` via Ollama (`ChatOllama`) by default, as it fits a 16 GB machine; model chosen per node in config.
-  Qwen4-35B-A3B (~36 GB) or a cloud model optional per node where the machine allows
+  Qwen4-35B-A3B (~36 GB) or a cloud model optional per node where the machine allows; Claude per node through
+  `langchain-anthropic` (`anthropic:claude-opus-5-5`), priced in `workers/budget.py`
 - TTS: Kokoro-82M (local, CPU) behind `TTSProvider`; `QwenCloneTTS` for final renders
 - Render: HyperFrames CLI workers; ffmpeg for cuts and 9:16 reframes
 - Data: Postgres + pgvector (SQLAlchemy 2 async + Alembic), Redis (job queue), S3 for media (RustFS locally)
@@ -51,7 +52,9 @@ library/      ingest.py, describe.py, search.py (search_library) for the media l
 voice/        style_guide.md (my voice, read by the script writer), style.py (loads it), tts.py (TTSProvider,
               KokoroTTS; QwenCloneTTS later), transcribe.py (faster-whisper), timestamps.py (word timings
               aligned to the script); tests/fakes.py = FakeVoice
-render/       renderer.py (interface), hyperframes_backend.py, remotion_backend.py, templates/
+render/       renderer.py (interface), hyperframes_backend.py (CLI pinned, telemetry off), composition.py
+              (scenes → HyperFrames project + cache key), scenes.py + templates/ (designs), timing.py,
+              flow_layout.py, highlight.py, theme.py (brand), checks.py (file checks); tests/fakes.py = FakeRenderer
 repurpose/    shorts.py, platforms.py (limits per platform)
 workers/      queue.py (Redis Stream queue), events.py (per-job event streams, SSE source), worker.py
               (the process), heartbeat.py (which workers are alive), runner.py, context.py (JobContext),
@@ -80,13 +83,16 @@ Keep this list accurate. Run everything from the repo root.
   Tests marked `db` or `redis` need `make infra`; they skip with a reason when it is down.
   Tests marked `llm` call local Ollama and are opt-in: `uv run pytest -m llm`.
   Tests marked `tts` run Kokoro and faster-whisper on the CPU and are opt-in: `uv run pytest -m tts`.
+  Tests marked `hyperframes` run the HyperFrames CLI through npx and are opt-in: `uv run pytest -m hyperframes`.
 - Lint/format/types: `make lint` → `uv run ruff check . && uv run ruff format --check .` · `uv run mypy` (strict, `api/`, `graph/`, `workers/`) · `pnpm --dir web lint` · `pnpm --dir web typecheck`
 - Format (write): `uv run ruff format .`
 - Web build: `pnpm --dir web build`
 - Local models: `ollama pull qwen3:8b` and `ollama pull qwen3-embedding:0.6b` (Ollama at `OLLAMA_URL`; model per
-  node via `MODEL_ANALYZE`, `MODEL_RESEARCH`, `MODEL_FACT_CHECK`, `MODEL_PLAN`, `MODEL_SCRIPT`; embeddings via
-  `MODEL_EMBED`). Voiceover: Kokoro-82M and faster-whisper (`WHISPER_MODEL`, default `small.en`) download from
-  Hugging Face on first use; needs `brew install espeak-ng ffmpeg`
+  node via `MODEL_ANALYZE`, `MODEL_RESEARCH`, `MODEL_FACT_CHECK`, `MODEL_PLAN`, `MODEL_SCRIPT`, `MODEL_VISUALS`; embeddings via
+  `MODEL_EMBED`). A node set to `anthropic:claude-...` calls Claude with `ANTHROPIC_API_KEY` (api/.env or the
+  shell). Voiceover: Kokoro-82M and faster-whisper (`WHISPER_MODEL`, default `small.en`) download from
+  Hugging Face on first use; needs `brew install espeak-ng ffmpeg`. Render: the HyperFrames CLI runs through
+  `npx` (Node 22+), pinned in `render/hyperframes_backend.py`
 
 Not set up yet (add when the package exists):
 - Evals: `uv run python -m evals.run_evals`

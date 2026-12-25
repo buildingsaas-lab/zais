@@ -128,15 +128,21 @@ Done when: an uploaded SFX is found by a query like "whoosh for a scene change",
 
 Goal: a finished video file that passes an automated visual check.
 
-- [ ] `Renderer` interface + HyperFrames backend + scene templates (`render/`)
-- [ ] `plan_visuals` node — template + `MediaCue`s per scene via the `search_library` tool; cues anchored to word index
-- [ ] Compose — cued library assets copied into the HyperFrames project as timed audio/image/video clips; `asset_usages` recorded;
-      the compose rules in `docs/pipeline.md` §7 (explicit clip durations, one caption group at a time, frame 0 not empty,
-      vendored GSAP, `check` gates every render)
-- [ ] Render worker; LLM unloaded (`keep_alive=0`) before rendering; no LLM, TTS and render running at the same time
-- [ ] Render cache keyed by hash(composition)
-- [ ] Render critic loop — vision model checks frames, fixes or swaps media cues, re-renders (max 3 tries, reason logged)
+- [x] `Renderer` interface + HyperFrames backend + scene templates (`render/`), restyled from registry blocks
+- [x] `plan_visuals` node and job — a design and its content per scene, reviewed and edited on the Render tab
+- [x] Compose — scenes, section wipes, voice clips, captions; the compose rules in `docs/pipeline.md` §7
+- [x] Render worker; LLM unloaded before rendering; jobs run one at a time
+- [x] Render cache keyed by hash(composition + settings + backend version)
+- [x] Render critic loop — `hyperframes check` + file checks, shrinks text that doesn't fit, max 3 tries, reason logged
+- [x] Render tab — MP4 preview, timeline with plan state, plan editor, settings, live critic log
+- [ ] Media cues from the library — `search_library` in `plan_visuals`, cues anchored to a word, assets copied
+      into the project, `asset_usages` recorded (with M7.5)
+- [ ] Vision critic — a vision model checks sampled frames, fixes or swaps media cues (needs a local vision model)
 - [ ] Remotion backend behind the same interface
+- [ ] Flow arrow labels fit their gap — wrap or move a label wider than the space between two nodes (today it
+  cuts into their borders and `hyperframes check` doesn't flag it)
+- [ ] Brand setup — a brand per project or app-wide (colours, fonts, logo) that a user can select; Building SaaS
+      is the only brand until then (`render/theme.py`)
 
 Done when: an approved script with voiceover renders to MP4 and the critic log appears in the UI.
 

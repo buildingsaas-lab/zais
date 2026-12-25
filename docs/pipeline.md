@@ -172,44 +172,67 @@ In the spike, Whisper's timings sat a median 40–55 ms (worst 393 ms) from Koko
 
 | | |
 |---|---|
-| In | `Scene[]`, `WordTiming[]`, render template catalogue |
-| Out | `VisualPlan` → per scene: template + `MediaCue[]` |
-| Runs | node `plan_visuals` (LLM, tool calling, thinking on) |
-| Tools | `search_library` (see Media Library below) |
+| In | approved `Scene[]` (narration, headline, suggested visual, claims) |
+| Out | `SceneVisualPlan` per scene, saved on the scene with the narration hash it was made from |
+| Runs | job `plan_visuals`, queued by the voiceover job and from the Render tab; node `plan_visuals` (LLM, structured output, thinking off) |
+| Review | Render tab: change a scene's content or design, then save; the same rules check it |
 
-`MediaCue(asset_id, scene_id, at_word, role, duration?, volume?)`
-- `role`: `sfx` (audio hit), `overlay` (meme or image on top of the scene), `cutaway` (video replaces the scene visuals).
-- `at_word` anchors the cue to the narration. Compose converts it to seconds from the word timings,
-  so a cue stays in sync when the clip is re-synthesised.
-- The LLM can only use `asset_id`s that `search_library` returned. It never sees or writes file paths.
-- The planner sees past `asset_usages` for the topic, so it avoids repeating a meme across a series.
+- Designs: `title`, `points`, `code` (types itself out), `code_focus` (a band steps through lines), `diff`, `flow`,
+  `chart`. Each keeps the look and motion of a HyperFrames registry block (code-snippet-dark, code-highlight,
+  code-diff, flowchart, data-chart, matrix-decode title); `render/templates/` holds them restyled in the brand.
+- The script writer's suggested visual decides which designs a scene may use: code → code, code_focus or diff;
+  diagram → flow; chart → chart (points when no fact states a number); title card → title. Left to choose,
+  qwen3:8b made 3 of 5 episode 1 scenes title cards, code scenes included.
+- Rules the schema can't hold (`visual_rules`): content fits the frame (14 code lines of 72 characters, points of
+  60, step labels of 28), a chart value must be a number its cited fact states (`[F#]` resolves to the source),
+  the title's accent word is a word of the headline. A plan that still fails after 2 retries becomes a title card
+  and the job log says so.
+- Only scenes with no plan, or a plan from older narration, are planned; a saved plan is kept.
+- Measured on episode 1 (qwen3:8b, thinking off, 5 scenes): 2–35 s a scene, 17–640 output tokens. Code scenes
+  get code, but not always correct code (one imported a module that doesn't exist), so the plan is reviewed
+  before rendering. Thinking on is not measured yet: the one run stalled in Ollama for 25 minutes.
+- Claude (`MODEL_VISUALS=anthropic:claude-opus-5-5`), episode 1, all 19 scenes: every plan valid on the first
+  try, 1–3 s a scene, about $0.01 a scene ($0.21 for the episode). The code uses LangGraph's real API
+  (`interrupt`, `Command(resume=...)`, `PostgresSaver`); flows branch and loop where the narration does.
+  "Thinking off" runs Claude at `effort: low` (current Claude models always think and take no temperature);
+  the model's default effort made scene 13 a `diff` with no new code three times (JSON is written in schema
+  order, and `code` comes before `code_before`), so it stays low. The plan is still reviewed before rendering.
+- A number inside a name ("langgraph4j", "qwen3") isn't a number a fact states: Claude charted "langgraph4j =
+  4" until `numbers()` skipped digits that follow a letter.
+- Media cues from the library (`search_library`, `MediaCue` anchored to a word) come when the library is plugged
+  in; see Media Library below.
 
 ## 7. Compose, render, critic
 
 | | |
 |---|---|
-| In | `VisualPlan`, `VoiceClip[]`, `WordTiming[]` |
-| Out | `Render` (MP4 in S3), `CriticLog` |
-| Runs | `render_worker` (LLM and TTS not running) |
-| Cache | hash(composition) |
-| Cap | critic: 3 tries; records `stop_reason` |
+| In | the scenes' plans, their current clips and word timings, the video's render settings |
+| Out | `Render` row (MP4 at `renders/<key>.mp4` in S3) with its critic log and `stop_reason` |
+| Runs | job `render` (the LLM is unloaded first; the worker runs one job at a time) |
+| Cache | key = hash(composition files + clip media keys + settings + backend version); a match reuses the MP4 |
+| Cap | critic: 3 tries; records why it stopped |
 
-- `render/renderer.py`: the `Renderer` interface. `hyperframes_backend.py` comes first, Remotion second.
-- Compose copies each cued library asset into the HyperFrames project's assets folder and emits
-  `<audio>` / `<img>` / `<video>` clips with `data-start` and duration taken from the cue. Captions come
-  from the word timings.
-- Compose rules (each one was a `check` warning in the spike):
-  - Every cued clip gets an explicit `data-duration` (the cue's, else ffprobe's). Without it the clip
-    stays live until the video ends and cues overlap.
-  - Caption groups: 3–5 words, break at sentence ends and pauses ≥ 150 ms. Clamp each group's end to
-    the next group's start, so one group is on screen at a time.
-  - Frame 0 shows the first scene (it is the thumbnail on social players), even when the voice starts later.
-  - Vendor GSAP into the project instead of loading it from a CDN, so render workers work offline.
-  - Gate every render on `npx hyperframes check --json` passing.
-- Critic: a vision model checks sampled frames. It may fix layout, or swap/drop a `MediaCue` (and say
-  why), and then the video re-renders.
-
----
+- `render/composition.py` writes a HyperFrames project: one sub-composition per scene, a pixel-grid wipe at each
+  section change, the voice clips, one captions composition and the brand (Building SaaS: #2a2a2a, #b3ee07,
+  Outfit and JetBrains Mono, the `</>` mark). Clips are named by media key, so the API hashes a composition
+  without downloading audio and can tell whether the last render is current.
+- Beats (when a point, node, bar or focus line appears) land on the word in the narration that names it, or
+  on an even share of the scene when no word does.
+- Compose rules (each one was a `check` warning in the spike or in M8):
+  - Every clip gets an explicit `data-duration`; scene 1 starts at 0 s so frame 0 is never empty.
+  - Caption groups: 3–5 words, break at sentence ends and pauses ≥ 150 ms, one group on screen at a time;
+    the active word's colours switch at once (a fade passes through low-contrast frames).
+  - Text is at least 28 px; a flow longer than 4 steps wraps onto a second row. A branch's nodes stack, each
+    row as tall as its tallest stack; a loop back to the first row goes round the left of the nodes, so it
+    never runs through one. Arrow labels wider than the gap between two nodes still cut into their borders
+    (the check doesn't flag it): keep them short.
+  - GSAP is vendored (`render/vendor/`), so a render needs no network. The CLI runs with telemetry and
+    update checks off.
+- Critic (no vision model yet): each try writes the project, runs `hyperframes check`, renders, then checks the
+  file with ffprobe and ffmpeg (length within 0.2 s, size and frame rate, no black stretch, no silence over
+  3 s, frame 0 not flat). A check error in a scene's layout shrinks that scene's text (×0.85, saved in its plan
+  as `text_scale`, so the fix stays) and tries again; any other error stops the loop with its reason.
+- Remotion sits behind the same `Renderer` interface later; the settings show it as not set up yet.
 
 ## Media Library
 
