@@ -163,10 +163,33 @@ class EpisodePlan(BaseModel):
 # a limit that lives only in a Field description is ignored by the model (media spike).
 
 SceneVisual = Literal["title_card", "code", "diagram", "chart", "screen"]
+# A long video is 16:9 for YouTube; a short is 9:16 and at most 60 seconds, made from a long one.
+VideoFormat = Literal["long", "short"]
+MAX_SHORTS = 3
+
+
+class ShortPlan(BaseModel):
+    """A moment of a long video's script that works on its own as a vertical short."""
+
+    title: str = Field(max_length=60)
+    hook: str = Field(max_length=200, description="The first line spoken, one sentence")
+    idea: str = Field(max_length=300, description="The one idea the short gets across")
+    scenes: list[int] = Field(
+        min_length=1, max_length=4, description="The numbers of the script's scenes it comes from"
+    )
+    why: str = Field(max_length=300, description="Why this moment works on its own")
+
+
+class ShortPlans(BaseModel):
+    """The moments picked for shorts, the strongest first."""
+
+    shorts: list[ShortPlan] = Field(min_length=1, max_length=MAX_SHORTS)
 
 
 class VideoInput(BaseModel):
-    """What the script graph is given about the video to write."""
+    """What the script graph is given about the video to write. A long video with `shorts` also
+    gets its shorts picked; a short has its `short` plan and the long script's `excerpt` (the
+    narration of the scenes it comes from), and `title` is the long video's."""
 
     topic_id: str
     video_id: str
@@ -176,6 +199,10 @@ class VideoInput(BaseModel):
     target_minutes: int
     outcomes: list[str]
     outline: list[str]
+    format: VideoFormat = "long"
+    shorts: bool = False
+    short: ShortPlan | None = None
+    excerpt: list[str] = Field(default_factory=list)
 
 
 class ScriptFact(BaseModel):

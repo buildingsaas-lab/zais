@@ -18,8 +18,8 @@ from graph.checkpointer import serializer
 from graph.claude_code import PROVIDER as CLAUDE_CODE
 from graph.graph import build_topic_graph
 from graph.llm import ConfiguredModels
-from graph.nodes.write_script import UNSPOKEN
-from graph.schemas import ScriptFact, TopicInput, VideoInput
+from graph.nodes.write_script import SHORT_SECTION, SHORT_WORDS, UNSPOKEN
+from graph.schemas import MAX_SHORTS, ScriptFact, TopicInput, VideoInput
 from graph.script_graph import build_script_graph
 from graph.state import GraphContext, ScriptContext
 from research.tests.fakes import FakeResearch
@@ -35,6 +35,7 @@ NODES = [
     "plan_episodes",
     "write_script",
     "check_coverage",
+    "pick_shorts",
 ]
 
 F_STRINGS = (
@@ -43,6 +44,23 @@ F_STRINGS = (
     "evaluated at run time. A format specifier can follow the expression after a colon, as in "
     "f'{price:.2f}'. Since Python 3.8 the = specifier prints the expression text and its value."
 )
+
+
+F_STRING_VIDEO = VideoInput(
+    topic_id="llm-test",
+    video_id="llm-video",
+    topic_title="Python f-strings",
+    title="What is a Python f-string",
+    audience="Beginner devs",
+    target_minutes=2,
+    outcomes=["Format values with f-strings"],
+    outline=["What an f-string is", "Format specifiers"],
+)
+F_STRING_FACTS = [
+    ScriptFact(claim="f-strings were added in Python 3.6 by PEP 498", source_id="s1"),
+    ScriptFact(claim="A format specifier follows the expression after a colon", source_id="s1"),
+    ScriptFact(claim="Since Python 3.8 the = specifier prints the expression", source_id="s2"),
+]
 
 
 @pytest.fixture
@@ -126,24 +144,10 @@ async def test_the_models_write_a_script_that_passes_its_checks(
 ) -> None:
     graph = build_script_graph(InMemorySaver(serde=serializer()))
     config: Any = {"configurable": {"thread_id": "script"}}
-    video = VideoInput(
-        topic_id="llm-test",
-        video_id="llm-video",
-        topic_title="Python f-strings",
-        title="What is a Python f-string",
-        audience="Beginner devs",
-        target_minutes=2,
-        outcomes=["Format values with f-strings"],
-        outline=["What an f-string is", "Format specifiers"],
-    )
-    facts = [
-        ScriptFact(claim="f-strings were added in Python 3.6 by PEP 498", source_id="s1"),
-        ScriptFact(claim="A format specifier follows the expression after a colon", source_id="s1"),
-        ScriptFact(claim="Since Python 3.8 the = specifier prints the expression", source_id="s2"),
-    ]
+    video = F_STRING_VIDEO
     context = ScriptContext(models=models, style_guide=load_style_guide())
 
-    await graph.ainvoke({"video": video, "facts": facts}, config, context=context)
+    await graph.ainvoke({"video": video, "facts": F_STRING_FACTS}, config, context=context)
 
     state = await graph.aget_state(config)
     assert state.next == ("review_script",), "written, checked, waiting for review"
@@ -151,3 +155,39 @@ async def test_the_models_write_a_script_that_passes_its_checks(
     assert {scene.section for scene in scenes} == set(video.outline)
     assert all(not UNSPOKEN.search(scene.narration) for scene in scenes)
     assert any(scene.claims for scene in scenes), "a script about facts cites some"
+
+
+async def test_the_models_pick_shorts_and_write_one_for_9_16(models: ConfiguredModels) -> None:
+    graph = build_script_graph(InMemorySaver(serde=serializer()))
+    long_config: Any = {"configurable": {"thread_id": "long"}}
+    context = ScriptContext(models=models, style_guide=load_style_guide())
+    video = F_STRING_VIDEO.model_copy(update={"shorts": True})
+
+    await graph.ainvoke({"video": video, "facts": F_STRING_FACTS}, long_config, context=context)
+    long_state = await graph.aget_state(long_config)
+    scenes, shorts = long_state.values["scenes"], long_state.values["shorts"]
+
+    assert long_state.next == ("review_script",)
+    assert 1 <= len(shorts) <= MAX_SHORTS, long_state.values.get("review_note")
+    assert all(1 <= n <= len(scenes) for short in shorts for n in short.scenes)
+
+    pick = shorts[0]
+    short = F_STRING_VIDEO.model_copy(
+        update={
+            "video_id": "llm-short",
+            "format": "short",
+            "outcomes": [pick.idea],
+            "outline": [SHORT_SECTION],
+            "short": pick,
+            "excerpt": [scenes[n - 1].narration for n in pick.scenes],
+        }
+    )
+    short_config: Any = {"configurable": {"thread_id": "short"}}
+    await graph.ainvoke({"video": short, "facts": F_STRING_FACTS}, short_config, context=context)
+    short_state = await graph.aget_state(short_config)
+    written = short_state.values["scenes"]
+    words = sum(len(scene.narration.split()) for scene in written)
+
+    assert short_state.next == ("review_script",), "a short waits for its own review"
+    assert 2 <= len(written) <= 4 and SHORT_WORDS[0] <= words <= SHORT_WORDS[1]
+    assert "shorts" not in short_state.values or not short_state.values["shorts"]

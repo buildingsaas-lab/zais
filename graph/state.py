@@ -16,6 +16,7 @@ from graph.schemas import (
     ResearchQuestion,
     ScriptFact,
     ScriptScene,
+    ShortPlan,
     TokenUsage,
     TopicAssessment,
     TopicDecision,
@@ -70,6 +71,7 @@ class ScriptState(TypedDict, total=False):
     revisions: int  # rounds of requested changes so far
     approved: bool
     review_note: str  # for the reviewer: a revision that kept a section, or the revision limit
+    shorts: list[ShortPlan]  # picked once, after the first draft, when the video asks for shorts
     usage: Annotated[list[TokenUsage], add]
 
 

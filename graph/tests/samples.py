@@ -20,6 +20,7 @@ from graph.schemas import (
     ScriptSection,
     SentenceCheck,
     SentenceChecks,
+    ShortPlan,
     SourceKind,
     TopicAssessment,
     TopicInput,
@@ -151,3 +152,18 @@ def first_draft() -> list[BaseModel | str]:
         coverage((False, 0), (True, 0)),
         coverage((True, 1)),
     ]
+
+
+SHORT_PLAN = ShortPlan(
+    title="Pause a graph in one line",
+    hook="Your agent just paid the wrong invoice.",
+    idea="interrupt pauses the graph until a person answers",
+    scenes=[1],
+    why="A real risk and its fix, in under a minute",
+)
+
+
+def short_draft(*words: int) -> list[BaseModel | str]:
+    """A short of one scene per count of words, then its coverage check (one section)."""
+    scenes = [(narration(count, f"Part{n}"), [1]) for n, count in enumerate(words, start=1)]
+    return [section(*scenes), coverage(*[(True, 1) for _ in words])]
