@@ -9,9 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import type { JobDetail } from "@/lib/api";
 import { jobState, useJobEvents } from "@/lib/job-events";
 
-/** Live progress of a job this page waits for (finishing the script, or making the voiceover):
- * a line per finished scene, and the page reloads when the job stops. */
-export function VoiceProgress({
+/** Live progress of a job a stage page waits for (finishing the script, making the voiceover,
+ * planning visuals): a line per finished scene, and the page reloads when the job stops. */
+export function JobProgress({
   job,
   title,
   description,

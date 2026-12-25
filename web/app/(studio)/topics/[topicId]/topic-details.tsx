@@ -22,11 +22,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type DecisionSignal,
   getTopic,
+  type Status,
   type TopicDetail,
   type TopicFormat,
   type VideoSummary,
 } from "@/lib/api";
-import { getTopic as getSampleTopic, type MockTopic } from "@/lib/mock";
+import { getTopic as getSampleTopic, type MockTopic, type Stage } from "@/lib/mock";
 import { videoHref } from "@/lib/video-progress";
 
 /**
@@ -224,15 +225,34 @@ const VOICE_STATUS: Record<VideoSummary["voice_status"], string> = {
   failed: "Voiceover failed",
 };
 
-/** A planned video: its title, what a viewer can do after watching, and where it is: its script,
- * then (once the script is approved) its voiceover. */
+const RENDER_STATUS: Record<VideoSummary["render_status"], string> = {
+  not_started: "Render not started",
+  running: "Rendering",
+  needs_you: "Ready to render",
+  done: "Video rendered",
+  failed: "Render failed",
+};
+
+/** The stage a video is at, its page and its badge: the script, then (once approved) its
+ * voiceover, then (once every clip is ready) its render. */
+function currentStage(video: VideoSummary): { stage: Stage; status: Status; label: string } {
+  if (video.script_status !== "done") {
+    return { stage: "script", status: video.script_status, label: SCRIPT_STATUS[video.script_status] };
+  }
+  if (video.voice_status !== "done") {
+    return { stage: "voice", status: video.voice_status, label: VOICE_STATUS[video.voice_status] };
+  }
+  return { stage: "render", status: video.render_status, label: RENDER_STATUS[video.render_status] };
+}
+
+/** A planned video: its title, what a viewer can do after watching, and where it is. */
 function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary }) {
-  const isVoiceStage = video.script_status === "done";
+  const { stage, status, label } = currentStage(video);
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
         <Link
-          href={videoHref(topicId, video.id, isVoiceStage ? "voice" : "script")}
+          href={videoHref(topicId, video.id, stage)}
           className="font-medium underline-offset-4 hover:underline"
         >
           <span className="text-muted-foreground">{video.episode}.</span> {video.title}
@@ -241,11 +261,7 @@ function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary
           <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
         )}
       </div>
-      {isVoiceStage ? (
-        <StatusBadge status={video.voice_status}>{VOICE_STATUS[video.voice_status]}</StatusBadge>
-      ) : (
-        <StatusBadge status={video.script_status}>{SCRIPT_STATUS[video.script_status]}</StatusBadge>
-      )}
+      <StatusBadge status={status}>{label}</StatusBadge>
     </li>
   );
 }
