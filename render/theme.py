@@ -61,6 +61,24 @@ class Theme:
         }
         return "\n".join(f"  --{key}: {value};" for key, value in values.items())
 
+    def described(self) -> str:
+        """The colour variables as a scene writer reads them: name, value and what it is for."""
+        uses = [
+            ("bg", self.background, "the background"),
+            ("surface", self.surface, "cards and code editors"),
+            ("border", self.border, "borders and quiet lines"),
+            ("text", self.text, "text"),
+            ("muted", self.muted, "secondary text"),
+            ("accent", self.accent, "the one thing that matters"),
+            ("accent-ink", self.accent_ink, "text on the accent"),
+            ("removed", self.removed, "removed or blocked"),
+        ]
+        code = ", ".join(
+            f"--code-{name}" for name in ("keyword", "string", "number", "comment", "function")
+        )
+        lines = [f"- --{name} {value}: {use}" for name, value, use in uses]
+        return "\n".join([*lines, f"- code colours: {code}, --code-name, --code-punctuation"])
+
 
 # Colours sampled from the channel's logo and wallpaper.
 BUILDING_SAAS = Theme(

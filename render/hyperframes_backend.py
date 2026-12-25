@@ -48,10 +48,20 @@ class HyperFramesRenderer:
             "--resolution",
             RESOLUTION[settings.resolution],
             "--output",
-            str(output),
+            str(output.resolve()),  # the CLI runs in the project folder
         )
         if code != 0 or not output.exists():
             raise RenderError(f"hyperframes render failed (exit {code}): {(out or err)[-800:]}")
+
+    async def snapshot(self, project: Path, times: list[float], folder: Path) -> list[Path]:
+        at = ",".join(f"{time:.2f}" for time in times)
+        code, out, err = await self._run(
+            project, "snapshot", "--at", at, "--no-end", "-o", str(folder.resolve())
+        )
+        frames = sorted(folder.glob("frame-*.png"))
+        if code != 0 or len(frames) != len(times):
+            raise RenderError(f"hyperframes snapshot failed (exit {code}): {(err or out)[-500:]}")
+        return frames
 
     async def _run(self, project: Path, *args: str) -> tuple[int, str, str]:
         process = await asyncio.create_subprocess_exec(

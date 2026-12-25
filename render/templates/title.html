@@ -1,9 +1,9 @@
 <template>
-  <!-- Title: the headline decodes letter by letter (registry: matrix-decode), its accent word is
-       underlined when the narration says it. Expects: id, duration, scale, markup, beats. -->
+  <!-- Title card: the headline decodes letter by letter (registry: matrix-decode).
+       Expects: id, duration, markup, beats. -->
   <style>
     #root { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
-    #{{id}}-wrap { position: absolute; inset: 0; --scale: {{scale}}; }
+    #{{id}}-wrap { position: absolute; inset: 0; }
     #{{id}}-center {
       position: absolute; left: 160px; right: 160px; top: 0; bottom: 140px;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
@@ -19,16 +19,12 @@
       text-transform: uppercase; color: var(--muted); text-align: center;
     }
     #{{id}}-title {
-      font-weight: 900; font-size: calc(116px * var(--scale)); line-height: 1.05;
+      font-weight: 900; font-size: 116px; line-height: 1.05;
       letter-spacing: -0.03em; text-align: center; max-width: 1600px;
     }
     #{{id}}-title .word { display: inline-block; white-space: nowrap; position: relative; }
     #{{id}}-title .ch { display: inline-block; position: relative; }
     #{{id}}-title .glyph { position: absolute; left: 0; top: 0; opacity: 0; color: var(--accent); }
-    #{{id}}-title .rule {
-      position: absolute; left: 0; right: 0; bottom: -10px; height: 12px;
-      background: var(--accent); transform-origin: 0% 50%;
-    }
   </style>
   <div id="root" data-composition-id="{{id}}" data-width="1920" data-height="1080">
     <div id="{{id}}-wrap" class="clip" data-start="0" data-duration="{{duration}}">
@@ -62,13 +58,10 @@
         tl.set(final, { opacity: 1 }, at + glyphs.length * 0.05);
       });
 
-      const rule = document.querySelector(S + ".rule");
-      if (rule) {
-        tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: "power3.out" }, BEATS.accent);
-      }
       tl.fromTo(S + "#" + ID + "-center", { scale: 1 },
         { scale: 1.035, duration: Math.max({{duration}} - 0.1, 0.1), ease: "none" }, 0);
-      window.__timelines[ID] = tl;
+      window.__timelines = window.__timelines || {};
+      window.__timelines["{{id}}"] = tl;
     })();
   </script>
 </template>

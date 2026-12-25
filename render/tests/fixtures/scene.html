@@ -1,0 +1,221 @@
+<template>
+  <!-- s03 "Resuming with Command": the resume call types out, its value flies into the paused
+       node and becomes interrupt()'s return value; approve / reject / modify steer the branch;
+       then the graph resumes from the review node with the new input in place. -->
+  <style>
+    #root { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
+    #s03-wrap { position: absolute; inset: 0; font-family: var(--display); color: var(--text); }
+    #s03-wrap .s03-abs { position: absolute; }
+    #s03-wrap #s03-glow { left: 960px; top: 200px; width: 1100px; height: 800px; margin-left: -200px;
+      background: radial-gradient(closest-side, rgba(179,238,7,0.09), rgba(179,238,7,0)); opacity: 0.35; }
+    #s03-wrap #s03-dots { inset: -40px; opacity: 0.5;
+      background-image: radial-gradient(rgba(255,255,255,0.06) 1.5px, transparent 1.5px); background-size: 40px 40px; }
+    #s03-wrap #s03-stage { inset: 0; transform-origin: 960px 480px; }
+    #s03-wrap #s03-editor { left: 120px; top: 140px; width: 890px; height: 460px; background: var(--surface);
+      border: 2px solid var(--border); border-radius: 18px; box-shadow: 0 30px 60px rgba(0,0,0,0.35); }
+    #s03-wrap .s03-head { left: 0; top: 0; right: 0; height: 58px; border-bottom: 2px solid var(--border); }
+    #s03-wrap .s03-dot { top: 22px; width: 14px; height: 14px; border-radius: 50%; background: var(--border); }
+    #s03-wrap .s03-file { left: 110px; top: 9px; font-family: var(--mono); font-size: 28px; color: var(--muted); }
+    #s03-wrap .s03-ln { left: 80px; height: 44px; line-height: 44px; font-family: var(--mono); font-size: 28px;
+      white-space: pre; color: var(--code-name); }
+    #s03-wrap .k { color: var(--code-keyword); } #s03-wrap .f { color: var(--code-function); }
+    #s03-wrap .s { color: var(--code-string); } #s03-wrap .p { color: var(--code-punctuation); }
+    #s03-wrap .c { color: var(--code-comment); }
+    #s03-wrap #s03-answer, #s03-wrap #s03-intr { display: inline-block; border-radius: 6px; }
+    #s03-wrap #s03-val { display: inline-block; position: relative; width: 9ch; height: 44px; vertical-align: top; }
+    #s03-wrap .s03-v { position: absolute; left: 0; top: 0; color: var(--code-string); }
+    #s03-wrap .s03-cover { left: 80px; width: 810px; height: 44px; background: var(--surface); transform-origin: 100% 50%; }
+    #s03-wrap #s03-caret { left: 80px; top: 388px; width: 4px; height: 36px; background: var(--accent); opacity: 0; }
+    #s03-wrap #s03-code-svg, #s03-wrap #s03-graph-svg { left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+    #s03-wrap #s03-packet { left: 670px; top: 528px; height: 44px; padding: 0 14px; line-height: 44px; border-radius: 22px;
+      background: var(--accent); color: var(--accent-ink); font-family: var(--mono); font-size: 28px; font-weight: 700; opacity: 0; }
+    #s03-wrap #s03-choices { left: 120px; top: 650px; width: 890px; height: 170px; }
+    #s03-wrap .s03-label { font-family: var(--mono); font-size: 28px; color: var(--muted); letter-spacing: 0.04em; }
+    #s03-wrap .s03-chip { top: 64px; width: 250px; height: 80px; border-radius: 40px; border: 2px solid var(--border);
+      background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 600; }
+    #s03-wrap #s03-graph { inset: 0; transform-origin: 1440px 445px; }
+    #s03-wrap #s03-thread { left: 1100px; top: 108px; height: 48px; padding: 0 18px; line-height: 44px; border-radius: 24px;
+      border: 2px solid var(--border); font-family: var(--mono); font-size: 28px; color: var(--muted); }
+    #s03-wrap .s03-node { width: 280px; height: 86px; border-radius: 16px; border: 2px solid var(--border);
+      background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 600; }
+    #s03-wrap #s03-review { justify-content: flex-start; padding-left: 40px; box-sizing: border-box; border-color: var(--accent); }
+    #s03-wrap #s03-badge { left: 206px; top: 20px; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); }
+    #s03-wrap .s03-bar { top: 13px; width: 6px; height: 18px; background: var(--accent-ink); border-radius: 2px; }
+    #s03-wrap #s03-play { left: 16px; top: 12px; width: 0; height: 0; border-top: 10px solid transparent;
+      border-bottom: 10px solid transparent; border-left: 16px solid var(--accent-ink); opacity: 0; }
+    #s03-wrap #s03-ring { left: 1288px; top: 368px; width: 300px; height: 106px; border-radius: 24px;
+      border: 3px solid var(--accent); opacity: 0; }
+    #s03-wrap #s03-here { left: 1076px; top: 401px; font-family: var(--mono); font-size: 28px; color: var(--accent); opacity: 0; }
+    #s03-wrap #s03-token { left: 1386px; top: 456px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+      box-shadow: 0 0 24px rgba(179,238,7,0.7); opacity: 0; }
+    #s03-wrap .s03-tag { left: 1100px; top: 740px; height: 48px; padding: 0 16px; line-height: 46px; border-radius: 10px;
+      font-family: var(--mono); font-size: 28px; opacity: 0; }
+    #s03-wrap #s03-edited { border: 2px solid var(--accent); color: var(--accent); background: var(--surface); }
+    #s03-wrap #s03-input { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  </style>
+  <div id="root" data-composition-id="s03" data-width="1920" data-height="1080">
+    <div id="s03-wrap" class="clip" data-start="0" data-duration="25.275">
+      <div id="s03-dots" class="s03-abs"></div>
+      <div id="s03-glow" class="s03-abs"></div>
+      <div id="s03-stage" class="s03-abs">
+        <div id="s03-editor" class="s03-abs">
+          <div class="s03-head s03-abs">
+            <div class="s03-dot s03-abs" style="left:24px"></div>
+            <div class="s03-dot s03-abs" style="left:48px"></div>
+            <div class="s03-dot s03-abs" style="left:72px"></div>
+            <div class="s03-file s03-abs">review.py</div>
+          </div>
+          <div class="s03-ln s03-abs" style="top:80px"><span class="c"># node: pauses for a human</span></div>
+          <div class="s03-ln s03-abs" style="top:124px"><span class="k">def</span> <span class="f">review</span><span class="p">(</span>state<span class="p">):</span></div>
+          <div class="s03-ln s03-abs" style="top:168px">    <span id="s03-answer">answer</span> <span class="p">=</span> <span id="s03-intr" class="f">interrupt</span><span class="p">(</span>state<span class="p">[</span><span class="s">"action"</span><span class="p">])</span></div>
+          <div class="s03-ln s03-abs" style="top:212px">    <span class="k">return</span> <span class="p">{</span><span class="s">"decision"</span><span class="p">:</span> answer<span class="p">}</span></div>
+          <div class="s03-ln s03-abs" style="top:300px"><span class="c"># caller: resume the paused thread</span></div>
+          <div class="s03-ln s03-abs" style="top:344px">config <span class="p">=</span> <span class="p">{</span><span class="s">"configurable"</span><span class="p">: {</span><span class="s">"thread_id"</span><span class="p">:</span> <span class="s">"t1"</span><span class="p">}}</span></div>
+          <div class="s03-ln s03-abs" style="top:388px">graph<span class="p">.</span><span class="f">invoke</span><span class="p">(</span><span class="f">Command</span><span class="p">(</span>resume<span class="p">=</span><span id="s03-val"><span id="s03-v0" class="s03-v">"approve"</span><span id="s03-v1" class="s03-v" style="opacity:0">"reject"</span><span id="s03-v2" class="s03-v" style="opacity:0">"modify"</span></span><span class="p">),</span> config<span class="p">)</span></div>
+          <div id="s03-cov5" class="s03-cover s03-abs" style="top:300px"></div>
+          <div id="s03-cov6" class="s03-cover s03-abs" style="top:344px"></div>
+          <div id="s03-cov7" class="s03-cover s03-abs" style="top:388px"></div>
+          <div id="s03-caret" class="s03-abs"></div>
+        </div>
+        <svg id="s03-code-svg" class="s03-abs" data-layout-allow-occlusion viewBox="0 0 1920 1080">
+          <path id="s03-cmdbox" d="M418 524 H842 V576 H418 Z" pathLength="1" fill="none" stroke="#b3ee07"
+            stroke-width="3" stroke-dasharray="1 1.2" stroke-dashoffset="1.1" stroke-linejoin="round"/>
+          <path id="s03-link" d="M194 550 C150 550 150 550 150 510 L150 370 C150 330 150 330 194 330 L258 330"
+            pathLength="1" fill="none" stroke="#b3ee07" stroke-width="4" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"
+            stroke-linecap="round"/>
+          <path id="s03-arrow" d="M248 320 L262 330 L248 340" fill="none" stroke="#b3ee07" stroke-width="4"
+            stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+        </svg>
+        <div id="s03-choices" class="s03-abs">
+          <div class="s03-label s03-abs" style="left:0;top:0">resume value</div>
+          <div id="s03-c0" class="s03-chip s03-abs" style="left:0">approve</div>
+          <div id="s03-c1" class="s03-chip s03-abs" style="left:280px">reject</div>
+          <div id="s03-c2" class="s03-chip s03-abs" style="left:560px">modify</div>
+        </div>
+        <div id="s03-graph" class="s03-abs">
+          <svg id="s03-graph-svg" class="s03-abs" viewBox="0 0 1920 1080">
+            <path class="s03-flow" d="M1440 256 L1440 380" fill="none" stroke="#5a5a5a" stroke-width="4" stroke-dasharray="10 12"/>
+            <path class="s03-flow" d="M1400 466 C1400 560 1240 550 1240 640" fill="none" stroke="#5a5a5a" stroke-width="4" stroke-dasharray="10 12"/>
+            <path class="s03-flow" d="M1480 466 C1480 560 1640 550 1640 640" fill="none" stroke="#5a5a5a" stroke-width="4" stroke-dasharray="10 12"/>
+            <path id="s03-lit-top" d="M1440 256 L1440 380" pathLength="1" fill="none" stroke="#b3ee07" stroke-width="5" stroke-dasharray="1 1.2" stroke-dashoffset="0"/>
+            <path id="s03-lit-tool" d="M1400 466 C1400 560 1240 550 1240 640" pathLength="1" fill="none" stroke="#b3ee07" stroke-width="5" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+            <path id="s03-lit-end" d="M1480 466 C1480 560 1640 550 1640 640" pathLength="1" fill="none" stroke="#ff7a7a" stroke-width="5" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/>
+          </svg>
+          <div id="s03-thread" class="s03-abs">graph · thread t1</div>
+          <div id="s03-agent" class="s03-node s03-abs" style="left:1300px;top:170px">agent</div>
+          <div id="s03-review" class="s03-node s03-abs" style="left:1300px;top:380px">review
+            <div id="s03-badge" class="s03-abs">
+              <div class="s03-bar s03-abs" style="left:13px"></div>
+              <div class="s03-bar s03-abs" style="left:25px"></div>
+              <div id="s03-play" class="s03-abs"></div>
+            </div>
+          </div>
+          <div id="s03-tool" class="s03-node s03-abs" style="left:1100px;top:640px">run tool</div>
+          <div id="s03-end" class="s03-node s03-abs" style="left:1500px;top:640px">end</div>
+          <div id="s03-ring" class="s03-abs"></div>
+          <div id="s03-here" class="s03-abs">resumed here</div>
+          <div id="s03-token" class="s03-abs"></div>
+          <div id="s03-edited" class="s03-tag s03-abs">args edited</div>
+          <div id="s03-input" class="s03-tag s03-abs">answer="approve"</div>
+        </div>
+        <div id="s03-packet" class="s03-abs" data-layout-allow-overlap>"approve"</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const $ = (s) => document.querySelector("#s03-wrap " + s);
+      const LIME = "#b3ee07", INK = "#1f1f1f", SURF = "#1f1f1f", BORDER = "#3d3d3d", RED = "#ff7a7a", WHITE = "#ffffff";
+
+      // Entrance and ambient motion
+      tl.fromTo($("#s03-editor"), { opacity: 0.35, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0);
+      tl.fromTo($("#s03-graph"), { opacity: 0.35, x: 40 }, { opacity: 1, x: 0, duration: 0.7, ease: "power3.out" }, 0.08);
+      tl.fromTo("#s03-wrap .s03-node", { scale: 0.9 }, { scale: 1, duration: 0.6, stagger: 0.08, ease: "back.out(1.6)" }, 0.12);
+      tl.fromTo($("#s03-choices"), { opacity: 0.35 }, { opacity: 0.5, duration: 0.6, ease: "power2.out" }, 0);
+      tl.fromTo($("#s03-stage"), { scale: 1, x: 0 }, { scale: 1.015, x: -6, duration: 24.6, ease: "sine.inOut" }, 0);
+      tl.to($("#s03-glow"), { scale: 1.15, opacity: 0.7, duration: 4, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0);
+      tl.fromTo($("#s03-dots"), { x: 0, y: 0 }, { x: 30, y: -20, duration: 24.6, ease: "none" }, 0);
+      tl.to("#s03-wrap .s03-flow", { strokeDashoffset: -520, duration: 24.6, ease: "none" }, 0);
+      tl.to($("#s03-badge"), { scale: 1.15, duration: 0.6, yoyo: true, repeat: 27, ease: "sine.inOut" }, 0.5);
+
+      // Beat 1: re-invoke the graph (the resume call types out)
+      tl.to($("#s03-cov5"), { scaleX: 0, duration: 0.45, ease: "steps(34)" }, 0.6);
+      tl.to($("#s03-cov6"), { scaleX: 0, duration: 0.6, ease: "steps(46)" }, 1.05);
+      tl.set($("#s03-caret"), { opacity: 1 }, 1.7);
+      tl.to($("#s03-cov7"), { scaleX: 0, duration: 1.1, ease: "steps(47)" }, 1.7);
+      tl.fromTo($("#s03-caret"), { x: 0 }, { x: 790, duration: 1.1, ease: "steps(47)" }, 1.7);
+      tl.to($("#s03-caret"), { opacity: 0, duration: 0.25, yoyo: true, repeat: 3, ease: "none" }, 2.85);
+      tl.set($("#s03-caret"), { opacity: 0 }, 3.9);
+      tl.to($("#s03-thread"), { borderColor: LIME, color: WHITE, duration: 0.3 }, 1.9);
+      tl.to($("#s03-thread"), { borderColor: BORDER, color: "#a3a3a3", duration: 0.6 }, 3.2);
+
+      // Pass the response back in: the value flies into the paused node
+      tl.fromTo($("#s03-packet"), { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.6)" }, 3.55);
+      tl.to($("#s03-packet"), { x: 450, y: -125, duration: 1.2, ease: "power2.inOut" }, 3.9);
+      tl.to($("#s03-packet"), { x: 610, scale: 0.3, opacity: 0, duration: 0.3, ease: "power2.in" }, 5.1);
+      tl.to($("#s03-review"), { backgroundColor: "#3a4a0e", duration: 0.2 }, 5.3);
+      tl.to($("#s03-review"), { backgroundColor: SURF, duration: 0.6 }, 5.6);
+
+      // Beat 2: Command becomes the return value of interrupt()
+      tl.to($("#s03-editor"), { borderColor: "#5a5a5a", duration: 0.4 }, 5.9);
+      tl.to($("#s03-cmdbox"), { strokeDashoffset: 0, duration: 0.6, ease: "power2.out" }, 6.05);
+      tl.to($("#s03-link"), { strokeDashoffset: 0, duration: 0.75, ease: "power2.inOut" }, 6.95);
+      tl.to($("#s03-arrow"), { opacity: 1, duration: 0.2 }, 7.6);
+      tl.to($("#s03-answer"), { backgroundColor: LIME, color: INK, duration: 0.25 }, 7.6);
+      tl.fromTo($("#s03-answer"), { scale: 1 }, { scale: 1.12, duration: 0.2, yoyo: true, repeat: 1, ease: "power2.out" }, 7.6);
+      tl.to($("#s03-intr"), { color: LIME, duration: 0.3 }, 8.6);
+      tl.fromTo($("#s03-intr"), { y: 0 }, { y: -6, duration: 0.18, yoyo: true, repeat: 1, ease: "power2.out" }, 8.6);
+
+      // Beat 3: control what happens next (approve / reject / modify)
+      tl.to($("#s03-choices"), { opacity: 1, duration: 0.4 }, 10.0);
+      tl.fromTo("#s03-wrap .s03-chip", { y: 24 }, { y: 0, duration: 0.5, stagger: 0.1, ease: "back.out(1.6)" }, 10.05);
+      tl.to($("#s03-cmdbox"), { opacity: 0.35, duration: 0.4 }, 10.4);
+      tl.to([$("#s03-link"), $("#s03-arrow")], { opacity: 0.35, duration: 0.4 }, 10.4);
+      const chips = ["#s03-c0", "#s03-c1", "#s03-c2"].map($);
+      const vals = ["#s03-v0", "#s03-v1", "#s03-v2"].map($);
+      function choose(t, i) {
+        chips.forEach((c, k) => tl.to(c, k === i
+          ? { backgroundColor: i === 1 ? RED : LIME, borderColor: i === 1 ? RED : LIME, color: INK, scale: 1.06, duration: 0.25 }
+          : { backgroundColor: SURF, borderColor: BORDER, color: WHITE, scale: 1, duration: 0.25 }, t));
+        vals.forEach((v, k) => tl.to(v, { opacity: k === i ? 1 : 0, duration: 0.15 }, t));
+        tl.fromTo(vals[i], { y: -12 }, { y: 0, duration: 0.3, ease: "back.out(1.6)", immediateRender: false }, t);
+        tl.fromTo($("#s03-answer"), { scale: 1 }, { scale: 1.12, duration: 0.15, yoyo: true, repeat: 1 }, t + 0.1);
+        tl.to($("#s03-lit-tool"), { strokeDashoffset: i === 1 ? 1.1 : 0, duration: 0.4, ease: "power2.out" }, t);
+        tl.to($("#s03-lit-end"), { strokeDashoffset: i === 1 ? 0 : 1.1, duration: 0.4, ease: "power2.out" }, t);
+        tl.to($("#s03-tool"), { borderColor: i === 1 ? BORDER : LIME, duration: 0.3 }, t + 0.2);
+        tl.to($("#s03-end"), { borderColor: i === 1 ? RED : BORDER, duration: 0.3 }, t + 0.2);
+        tl.to($("#s03-edited"), { opacity: i === 2 ? 1 : 0, y: i === 2 ? 0 : 10, duration: 0.3 }, t + 0.15);
+      }
+      choose(12.6, 0);
+      choose(13.35, 1);
+      choose(14.1, 2);
+      tl.fromTo($("#s03-tool"), { scale: 1 }, { scale: 1.05, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, 15.2);
+
+      // Beat 4: the graph responds and resumes where it left off
+      tl.to($("#s03-editor"), { opacity: 0.45, duration: 0.6 }, 16.8);
+      tl.to($("#s03-choices"), { opacity: 0.3, duration: 0.6 }, 16.8);
+      tl.to($("#s03-graph"), { scale: 1.05, duration: 1.6, ease: "power2.inOut" }, 16.8);
+      choose(16.9, 0);
+      tl.to(chips[0], { backgroundColor: SURF, borderColor: LIME, color: WHITE, scale: 1, duration: 0.3 }, 17.3);
+      tl.to($("#s03-lit-tool"), { strokeDashoffset: 1.1, duration: 0.3 }, 17.3);
+      tl.to($("#s03-tool"), { borderColor: BORDER, duration: 0.3 }, 17.3);
+      tl.to("#s03-wrap .s03-bar", { opacity: 0, duration: 0.2 }, 18.2);
+      tl.to($("#s03-play"), { opacity: 1, duration: 0.2 }, 18.3);
+      tl.fromTo($("#s03-badge"), { rotation: -90 }, { rotation: 0, duration: 0.5, ease: "back.out(1.6)" }, 18.2);
+      tl.fromTo($("#s03-token"), { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(1.6)" }, 20.4);
+      tl.to($("#s03-token"), { keyframes: [{ x: -40, y: 70, duration: 0.35 }, { x: -130, y: 120, duration: 0.3 }, { x: -160, y: 170, duration: 0.3 }], ease: "none" }, 20.6);
+      tl.to($("#s03-lit-tool"), { strokeDashoffset: 0, duration: 0.95, ease: "none" }, 20.6);
+      tl.to($("#s03-token"), { opacity: 0, scale: 0.5, duration: 0.2 }, 21.55);
+      tl.to($("#s03-tool"), { backgroundColor: LIME, borderColor: LIME, color: INK, duration: 0.3 }, 21.5);
+      tl.fromTo($("#s03-tool"), { scale: 1 }, { scale: 1.08, duration: 0.2, yoyo: true, repeat: 1 }, 21.5);
+      tl.fromTo($("#s03-ring"), { opacity: 0, scale: 1.2 }, { opacity: 1, scale: 1, duration: 0.5, ease: "expo.out" }, 21.45);
+      tl.fromTo($("#s03-here"), { opacity: 0, x: 20 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 21.55);
+      tl.fromTo($("#s03-input"), { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.6)" }, 22.75);
+      tl.fromTo($("#s03-ring"), { scale: 1 }, { scale: 1.04, duration: 0.4, yoyo: true, repeat: 1, ease: "sine.inOut" }, 23.6);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s03"] = tl;
+    })();
+  </script>
+</template>

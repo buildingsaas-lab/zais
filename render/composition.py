@@ -1,23 +1,23 @@
-"""Compose: scenes, voice clips and visual plans become a HyperFrames project.
+"""Compose: written scenes and their voice clips become a HyperFrames project.
 
 The rules from the media spike (docs/pipeline.md §7): every clip has an explicit duration, one
 caption group is on screen at a time, frame 0 shows the first scene, and GSAP is vendored so a
-render needs no network.
+render needs no network. Each scene's file is the HTML its writer wrote (render/writer.py).
 """
 
 import hashlib
 import json
+import re
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 
-from graph.schemas import SceneVisualPlan
 from render.renderer import OutputSettings
-from render.scenes import SceneInput, fill, scene_file, script_json
+from render.template import fill, script_json
 from render.theme import Theme
-from render.timing import CaptionWord, caption_groups, place_scenes
+from render.timing import CaptionWord, ScenePlacement, caption_groups, place_scenes
 from voice.timestamps import WordTiming
 
 VENDOR = Path(__file__).parent / "vendor"
@@ -27,15 +27,14 @@ GRID = (16, 9)  # wipe cells across and down, 120 px each
 
 @dataclass(frozen=True)
 class VideoScene:
-    """A scene ready to render: approved narration, its voice clip, its visual plan."""
+    """A scene ready to render: approved narration, its voice clip and its scene file."""
 
     section: str
     headline: str
-    plan: SceneVisualPlan
+    html: str  # compositions/sNN.html, as its writer wrote it
     audio_key: str  # the clip's WAV in the media store; its name is its content's hash
     clip_duration: float
-    words: list[WordTiming]
-    sources: dict[str, str] = field(default_factory=dict)
+    words: list[WordTiming] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -82,29 +81,45 @@ def scene_id(number: int) -> str:
 
 
 def compose(scenes: list[VideoScene], theme: Theme, gap: float) -> Composition:
+    """The whole video: scenes end to end, a wipe at each change of section."""
     placements, duration = place_scenes([scene.clip_duration for scene in scenes], gap)
+    numbered = list(enumerate(zip(scenes, placements, strict=True), start=1))
+    return _project(numbered, duration, theme, wipes=True)
+
+
+def compose_scene(scenes: list[VideoScene], number: int, theme: Theme, gap: float) -> Composition:
+    """One scene on its own, as its writer works on it: the scene from 0 s, with its voice and
+    captions where they fall in the video. Scene 1 keeps its lead-in; times are scene time."""
+    placements, _ = place_scenes([scene.clip_duration for scene in scenes], gap)
+    place = placements[number - 1]
+    local = ScenePlacement(
+        start=0.0, voice_start=place.voice_start - place.start, length=place.length
+    )
+    return _project([(number, (scenes[number - 1], local))], place.length, theme, wipes=False)
+
+
+def scene_placement(scenes: list[VideoScene], number: int, gap: float) -> ScenePlacement:
+    placements, _ = place_scenes([scene.clip_duration for scene in scenes], gap)
+    return placements[number - 1]
+
+
+def _project(
+    numbered: list[tuple[int, tuple[VideoScene, ScenePlacement]]],
+    duration: float,
+    theme: Theme,
+    wipes: bool,
+) -> Composition:
     files: dict[str, str] = {"hyperframes.json": json.dumps({"paths": {"assets": "assets"}})}
     assets = {
         "assets/vendor/gsap.min.js": VENDOR / "gsap.min.js",
         "assets/brand/mark.png": theme.mark,
     }
     media: dict[str, str] = {}
-    hosts, wipes, voice, captions = [], [], [], []
-    for number, (scene, place) in enumerate(zip(scenes, placements, strict=True), start=1):
+    hosts, wipe_hosts, voice, captions = [], [], [], []
+    previous: VideoScene | None = None
+    for number, (scene, place) in numbered:
         sid = scene_id(number)
-        offset = place.voice_start - place.start  # scene 1's picture starts before its voice
-        words = [replace_times(word, offset) for word in scene.words]
-        rendered = SceneInput(
-            id=sid,
-            section=scene.section,
-            headline=scene.headline,
-            duration=place.length,
-            words=words,
-            plan=scene.plan,
-            sources=scene.sources,
-            first=number == 1,
-        )
-        files[f"compositions/{sid}.html"] = scene_file(rendered)
+        files[f"compositions/{sid}.html"] = with_length(scene.html, sid, place.length)
         hosts.append(_host(sid, place.start, place.length, track=1))
         media[f"assets/voice/{sid}.wav"] = scene.audio_key
         voice.append(
@@ -116,20 +131,31 @@ def compose(scenes: list[VideoScene], theme: Theme, gap: float) -> Composition:
             CaptionWord(w.word, place.voice_start + w.start, place.voice_start + w.end)
             for w in scene.words
         ]
-        if number > 1 and scene.section != scenes[number - 2].section:
+        if wipes and previous is not None and scene.section != previous.section:
             wid = f"w{number:02d}"
             files[f"compositions/{wid}.html"] = wipe_file(wid, seed=number)
-            wipes.append(_host(wid, max(place.start - WIPE / 2, 0), WIPE, track=2))
+            wipe_hosts.append(_host(wid, max(place.start - WIPE / 2, 0), WIPE, track=2))
+        previous = scene
     files["compositions/captions.html"] = captions_file(captions, duration, theme)
     files["index.html"] = fill(
         "index.html",
         theme=theme.css_variables(),
         duration=f"{duration:.3f}",
         scenes="\n".join(hosts),
-        wipes="\n".join(wipes),
+        wipes="\n".join(wipe_hosts),
         voice="\n".join(voice),
     )
     return Composition(files=files, assets=assets, media=media, duration=round(duration, 3))
+
+
+def with_length(html: str, sid: str, length: float) -> str:
+    """The scene file with its wrapper lasting `length`: a scene is written for its clip, and the
+    gap after it may change without the scene being written again."""
+    tag = re.search(rf'<div\b[^>]*\bid="{sid}-wrap"[^>]*>', html)
+    if tag is None:
+        return html
+    resized = re.sub(r'data-duration="[^"]*"', f'data-duration="{length:.3f}"', tag.group(0))
+    return html[: tag.start()] + resized + html[tag.end() :]
 
 
 def replace_times(word: WordTiming, offset: float) -> WordTiming:

@@ -1,10 +1,18 @@
-"""Scenes for render tests: one of each design, with made-up word timings."""
+"""Scenes for render tests: a scene Claude Code wrote (fixtures/scene.html), the title card, and
+made-up word timings."""
 
-from graph.schemas import ChartBar, FlowEdge, SceneVisualPlan
+from dataclasses import replace
+from pathlib import Path
+
 from render.composition import VideoScene
+from render.title_card import title_card
+from render.writer import SceneBrief
 from voice.timestamps import WordTiming
 
-SOURCE_ID = "e80c2ef9-a247-4116-b612-1b8fd406d881"
+FIXTURE = Path(__file__).parent / "fixtures" / "scene.html"
+FIXTURE_ID = "s03"  # the id it was written with
+FIXTURE_CLIP = 24.875  # seconds: the voice clip it was written for
+NARRATION = "Calling interrupt stops the node and hands the draft to the reviewer."
 
 
 def timed(text: str, start: float = 0.0, per_word: float = 0.4) -> list[WordTiming]:
@@ -21,83 +29,53 @@ def timed(text: str, start: float = 0.0, per_word: float = 0.4) -> list[WordTimi
     ]
 
 
-PLANS: dict[str, tuple[str, SceneVisualPlan]] = {
-    "title": (
-        "Today we pause a graph and wait for a person to answer.",
-        SceneVisualPlan(design="title", emphasis="pause"),
-    ),
-    "points": (
-        "Three things matter: the checkpointer, the thread id, and the resume command.",
-        SceneVisualPlan(
-            design="points", points=["The checkpointer", "The thread id", "The resume command"]
-        ),
-    ),
-    "code": (
-        "Calling interrupt stops the node and hands the draft to the reviewer.",
-        SceneVisualPlan(
-            design="code",
-            code=[
-                "def review(state):",
-                "    answer = interrupt(state['draft'])",
-                "    return answer",
-            ],
-        ),
-    ),
-    "code_focus": (
-        "The thread id in the config is what lets the graph find its place again.",
-        SceneVisualPlan(
-            design="code_focus",
-            code=[
-                'config = {"configurable": {"thread_id": job_id}}',
-                "graph.invoke(inputs, config)",
-                "graph.invoke(Command(resume=answer), config)",
-            ],
-            focus=[1, 3],
-        ),
-    ),
-    "diff": (
-        "Instead of input we call interrupt, so the worker never blocks.",
-        SceneVisualPlan(
-            design="diff",
-            code_before=["def review(state):", "    answer = input('ok?')", "    return answer"],
-            code=["def review(state):", "    answer = interrupt(state)", "    return answer"],
-        ),
-    ),
-    "flow": (
-        "The writer drafts, the review waits for you, and a rejection loops back to the writer.",
-        SceneVisualPlan(
-            design="flow",
-            nodes=["Writer drafts", "Review waits", "Approved"],
-            edges=[
-                FlowEdge(source=1, target=2),
-                FlowEdge(source=2, target=3, label="approve"),
-                FlowEdge(source=2, target=1, label="reject"),
-            ],
-        ),
-    ),
-    "chart": (
-        "Resuming took 40 milliseconds against 900 for a fresh run.",
-        SceneVisualPlan(
-            design="chart",
-            unit="ms",
-            bars=[
-                ChartBar(label="Resume", value=40, source_id=SOURCE_ID),
-                ChartBar(label="Fresh run", value=900, source_id=SOURCE_ID),
-            ],
-        ),
-    ),
-}
+def written_scene(sid: str) -> str:
+    """The stored Claude Code scene, as the scene `sid`."""
+    return FIXTURE.read_text().replace(FIXTURE_ID, sid)
 
 
-def video_scene(design: str, section: str = "Intro", audio_key: str = "clips/a.wav") -> VideoScene:
-    narration, plan = PLANS[design]
+def written_video_scene(
+    sid: str, section: str = "Intro", audio_key: str = "clips/w.wav"
+) -> VideoScene:
+    """The stored scene with a clip as long as the one it was written for."""
+    scene = video_scene(sid, html=written_scene(sid), section=section, audio_key=audio_key)
+    return replace(scene, clip_duration=FIXTURE_CLIP)
+
+
+def video_scene(
+    sid: str = "s01",
+    html: str = "",
+    section: str = "Intro",
+    audio_key: str = "clips/a.wav",
+    narration: str = NARRATION,
+) -> VideoScene:
+    """Scene `sid` ready to render: `html`, or else a title card."""
     words = timed(narration)
     return VideoScene(
         section=section,
-        headline=f"The {design} scene",
-        plan=plan,
+        headline="Pause for a person",
+        html=html or title_card(sid, section, "Pause for a person", 1.0, first=sid == "s01"),
         audio_key=audio_key,
         clip_duration=words[-1].end + 0.3,
         words=words,
-        sources={SOURCE_ID: "LangGraph docs: interrupts"},
+    )
+
+
+def brief(sid: str = "s02", note: str = "") -> SceneBrief:
+    return SceneBrief(
+        id=sid,
+        number=int(sid[1:]),
+        count=3,
+        topic_title="LangGraph human-in-the-loop",
+        video_title="Pause for a person",
+        section="Intro",
+        headline="Pause for a person",
+        previous="Why agents need a check",
+        next="",
+        suggested="diagram",
+        narration=NARRATION,
+        facts=["interrupt() pauses the graph until it is resumed."],
+        words=timed(NARRATION),
+        duration=5.0,
+        note=note,
     )
