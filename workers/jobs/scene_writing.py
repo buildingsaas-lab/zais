@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from api.db.models import Clip, Scene, Topic, Video
-from api.render import still_keys
+from api.render import frame_of, still_keys
 from api.status import Status
 from graph.schemas import SceneClaim, TokenUsage
 from render.composition import (
@@ -20,6 +20,7 @@ from render.composition import (
     scene_id,
     scene_placement,
 )
+from render.frame import Frame
 from render.renderer import Renderer
 from render.stills import scene_stills
 from render.theme import BUILDING_SAAS
@@ -100,9 +101,10 @@ def scene_job(
         words=words,
     )
     place = scene_placement(timeline, number, gap)
+    frame = frame_of(video)
     start = scene.visual_html if change and scene.visual_html else None
     timeline[number - 1] = replace(
-        timeline[number - 1], html=start or placeholder(scene, number, place.length)
+        timeline[number - 1], html=start or placeholder(scene, number, place.length, frame)
     )
     brief = SceneBrief(
         id=scene_id(number),
@@ -121,13 +123,15 @@ def scene_job(
         duration=round(place.length, 3),
         note=scene.visual_note,
         run_name=f"{video.topic_id}/{video.id}/write_scene",
+        frame=frame,
     )
     return SceneJob(scene, brief, timeline, number, gap, change if start else [])
 
 
-def placeholder(scene: Scene, number: int, duration: float) -> str:
+def placeholder(scene: Scene, number: int, duration: float, frame: Frame) -> str:
     """The title card a scene shows until it is written, and keeps if no writer can."""
-    return title_card(scene_id(number), scene.section, scene.on_screen_text, duration, number == 1)
+    sid, first = scene_id(number), number == 1
+    return title_card(sid, scene.section, scene.on_screen_text, duration, first, frame)
 
 
 async def write_scene(
@@ -179,7 +183,7 @@ async def write_scene(
             tries.append(f"{label}'s scene failed the check: {errors[0]}")
             asked = errors  # sent back to the same writer
     return Written(
-        html=placeholder(job.scene, job.number, job.brief.duration),
+        html=placeholder(job.scene, job.number, job.brief.duration, job.brief.frame),
         writer=TITLE_CARD,
         summary="The title card: no writer could write this scene.",
         usages=usages,
@@ -196,7 +200,7 @@ async def save_stills(
     project = folder / "stills-project"
     video = list(job.video)
     video[job.number - 1] = replace(video[job.number - 1], html=written.html)
-    compose_scene(video, job.number, BUILDING_SAAS, job.gap).write(
+    compose_scene(video, job.number, BUILDING_SAAS, job.gap, job.brief.frame).write(
         project, {video[job.number - 1].audio_key: clip_file}
     )
     stills = await scene_stills(services.renderer, project, job.brief.duration, folder / "stills")
@@ -219,7 +223,7 @@ def log_detail(written: Written) -> str:
 
 def _write_project(job: SceneJob, project: Path, clip_file: Path) -> None:
     """The one-scene project, with the scene's file as the writer starts from it."""
-    compose_scene(job.video, job.number, BUILDING_SAAS, job.gap).write(
+    compose_scene(job.video, job.number, BUILDING_SAAS, job.gap, job.brief.frame).write(
         project, {job.video[job.number - 1].audio_key: clip_file}
     )
 

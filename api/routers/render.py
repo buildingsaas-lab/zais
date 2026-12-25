@@ -15,6 +15,7 @@ from api.render import (
     clip_ready,
     composition_of,
     current_key,
+    frame_of,
     latest_render,
     render_scenes,
     render_settings,
@@ -176,7 +177,8 @@ async def render_view(
     clips = await latest_clips(session, scenes)
     voice, render_config = voice_settings(video), render_settings(video)
     ready = render_scenes(scenes, clips, voice)
-    key = current_key(composition_of(ready, voice) if ready else None, render_config)
+    frame = frame_of(video)
+    key = current_key(composition_of(ready, voice, frame) if ready else None, render_config, frame)
     scene_job = await latest_video_job(session, video.id, JobKind.WRITE_SCENES)
     render_job = await latest_video_job(session, video.id, JobKind.RENDER)
     render = await latest_render(session, video.id)

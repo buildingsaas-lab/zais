@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.db.models import SceneVisual, TopicFormat
+from api.db.models import SceneVisual, TopicFormat, VideoFormat
 from api.schemas.jobs import JobSummary
 from api.schemas.topics import VideoPlan
 from api.status import Status
@@ -20,6 +20,23 @@ class VideoStages(BaseModel):
     repurpose: Status = Status.NOT_STARTED
 
 
+class VideoRef(BaseModel):
+    """Another video, named: a short's long video, or one of a long video's shorts."""
+
+    id: uuid.UUID
+    episode: int
+    title: str
+
+
+class ShortMoment(BaseModel):
+    """The moment of the long video's script a short was picked for."""
+
+    hook: str
+    idea: str
+    why: str
+    scenes: list[int]
+
+
 class VideoDetail(BaseModel):
     id: uuid.UUID
     topic_id: uuid.UUID
@@ -29,6 +46,18 @@ class VideoDetail(BaseModel):
     title: str
     plan: VideoPlan | None
     stages: VideoStages
+    format: VideoFormat = VideoFormat.LONG
+    # A short: the long video it comes from, and the moment it was picked for.
+    parent: VideoRef | None = None
+    short: ShortMoment | None = None
+    # A long video: its shorts, in order.
+    shorts: list[VideoRef] = Field(default_factory=list)
+
+
+class WriteScript(BaseModel):
+    """How to write a video's script. `shorts`: also pick up to 3 moments for 9:16 shorts."""
+
+    shorts: bool = False
 
 
 class ClaimOut(BaseModel):

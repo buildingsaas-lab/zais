@@ -20,6 +20,7 @@ from api.render import (
     blockers,
     composition_key,
     composition_of,
+    frame_of,
     output_settings,
     render_scenes,
     render_settings,
@@ -108,7 +109,7 @@ async def _critic_loop(
     """Check, fix and render, at most MAX_TRIES times."""
     folder = ctx.services.work_dir / str(video.id)
     downloaded = await _download(ctx, composition, folder / "media")
-    output = output_settings(render_settings(video))
+    output = output_settings(render_settings(video), frame_of(video))
     for attempt in range(1, MAX_TRIES + 1):
         render.attempt = attempt
         await ctx.send(
@@ -138,8 +139,9 @@ async def _compose(ctx: JobContext, video: Video, scenes: list[Scene]) -> tuple[
     ready = render_scenes(scenes, clips, voice)
     if ready is None:
         raise ValueError(blockers(scenes, clips, voice)[0])
-    composition = composition_of(ready, voice)
-    return composition, composition_key(composition, render_settings(video))
+    frame = frame_of(video)
+    composition = composition_of(ready, voice, frame)
+    return composition, composition_key(composition, render_settings(video), frame)
 
 
 async def _download(ctx: JobContext, composition: Composition, folder: Path) -> dict[str, Path]:
@@ -221,7 +223,7 @@ async def _passed(
     output: OutputSettings,
     attempt: int,
 ) -> None:
-    problems = await check_video(path, composition.duration, output.resolution, output.fps)
+    problems = await check_video(path, composition.duration, output.size, output.fps)
     for problem in problems:
         await _note(ctx, render, Status.FAILED, problem.title, problem.detail)
     if problems:

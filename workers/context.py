@@ -1,5 +1,6 @@
 """What a job handler gets: a way to send events, wait, and record each finished step."""
 
+import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,6 +84,13 @@ class JobContext:
         job = self.job
         await start_job(
             self.session, self._redis, kind, budget, topic_id=job.topic_id, video_id=job.video_id
+        )
+
+    async def start(self, kind: JobKind, video_id: uuid.UUID) -> None:
+        """Queue a job for another video of this topic, such as a short this job made."""
+        budget = get_settings().job_budget_usd
+        await start_job(
+            self.session, self._redis, kind, budget, topic_id=self.job.topic_id, video_id=video_id
         )
 
     async def cancel_requested(self) -> bool:

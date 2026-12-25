@@ -21,13 +21,15 @@ from api.db.models import (
     Topic,
     Verdict,
     Video,
+    VideoFormat,
     VoiceProvider,
 )
 from api.jobs import answer_review, latest_video_job, start_job
 from api.status import Status
 from graph.checkpointer import open_checkpointer
+from graph.schemas import ShortPlans
 from graph.tests.fakes import ScriptedModels
-from graph.tests.samples import first_draft
+from graph.tests.samples import SHORT_PLAN, first_draft, short_draft
 from render.tests.fakes import FakeRenderer
 from research.tests.fakes import FakeResearch
 from voice.tests.fakes import FakeVoice
@@ -152,13 +154,31 @@ async def answer(
 
 
 async def write(
-    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis, services: Services, video: Video
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    video: Video,
+    shorts: bool = False,
 ) -> Job:
     async with sessionmaker() as session:
         job = await start_job(
-            session, redis, JobKind.WRITE_SCRIPT, 1.0, video.topic_id, video_id=video.id
+            session,
+            redis,
+            JobKind.WRITE_SCRIPT,
+            1.0,
+            video.topic_id,
+            params={"shorts": True} if shorts else None,
+            video_id=video.id,
         )
     return await run(job.id, sessionmaker, redis, services)
+
+
+async def shorts_of(sessionmaker: async_sessionmaker[AsyncSession], video: Video) -> list[Video]:
+    async with sessionmaker() as session:
+        found = await session.scalars(
+            select(Video).where(Video.parent_id == video.id).order_by(Video.episode)
+        )
+        return list(found)
 
 
 async def test_a_written_script_waits_for_review_with_its_scenes_saved(
@@ -216,3 +236,56 @@ async def test_requested_changes_write_a_new_draft_for_review(
     assert job.params["revisions"] == 1
     assert "Less jargon" in models.calls[4][0].content
     assert len(await scenes(sessionmaker, video)) == 2
+
+
+async def test_shorts_are_made_from_the_first_draft_and_their_scripts_queued(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    video: Video,
+    models: ScriptedModels,
+) -> None:
+    second = SHORT_PLAN.model_copy(update={"title": "Resume with Command", "scenes": [2]})
+    models.replies.append(ShortPlans(shorts=[SHORT_PLAN, second]))
+
+    job = await write(sessionmaker, redis, services, video, shorts=True)
+
+    assert (job.status, job.stop_reason) == (Status.NEEDS_YOU, "review")  # the long script
+    shorts = await shorts_of(sessionmaker, video)
+    assert [(s.episode, s.title, s.format) for s in shorts] == [
+        (1, SHORT_PLAN.title, VideoFormat.SHORT),
+        (2, "Resume with Command", VideoFormat.SHORT),
+    ]
+    assert shorts[0].plan is not None and shorts[0].plan["short"]["hook"] == SHORT_PLAN.hook
+    assert shorts[1].plan is not None and shorts[1].plan["excerpt"][0].startswith("Resuming")
+    async with sessionmaker() as session:
+        for short in shorts:
+            queued = await latest_video_job(session, short.id, JobKind.WRITE_SCRIPT)
+            assert queued is not None and queued.status == Status.NOT_STARTED
+
+
+async def test_a_short_is_written_from_its_moment_for_its_own_review(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    video: Video,
+    models: ScriptedModels,
+) -> None:
+    models.replies.append(ShortPlans(shorts=[SHORT_PLAN]))
+    await write(sessionmaker, redis, services, video, shorts=True)
+    [short] = await shorts_of(sessionmaker, video)
+    models.replies[:] = short_draft(40, 40, 30)
+    models.calls.clear()
+
+    async with sessionmaker() as session:
+        queued = await latest_video_job(session, short.id, JobKind.WRITE_SCRIPT)
+    assert queued is not None
+    job = await run(queued.id, sessionmaker, redis, services)
+
+    assert (job.status, job.stop_reason) == (Status.NEEDS_YOU, "review")
+    saved = await scenes(sessionmaker, short)
+    assert [(s.position, s.section) for s in saved] == [(1, "Short"), (2, "Short"), (3, "Short")]
+    prompt = str(models.calls[0][0].content)
+    assert SHORT_PLAN.hook in prompt and '"Pausing a graph for review"' in prompt
+    assert "Pausing word" in prompt  # the long script's narration it comes from
+    assert await shorts_of(sessionmaker, short) == []  # a short never makes shorts

@@ -2,7 +2,7 @@ import uuid
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.db.base import Base, IdMixin, TimestampMixin, enum_type, status_column
@@ -22,6 +22,13 @@ class SceneVisual(StrEnum):
 class TopicFormat(StrEnum):
     SINGLE = "single"
     SERIES = "series"
+
+
+class VideoFormat(StrEnum):
+    """A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one."""
+
+    LONG = "long"
+    SHORT = "short"
 
 
 class Topic(IdMixin, TimestampMixin, Base):
@@ -49,16 +56,39 @@ class Topic(IdMixin, TimestampMixin, Base):
 
 
 class Video(IdMixin, TimestampMixin, Base):
-    """One video of a topic: a single video, or one episode of a series."""
+    """One video of a topic: a single video, one episode of a series, or a short made from one of
+    those (`parent_id`). A long video's `episode` is unique in its topic; a short's, under its
+    long video."""
 
     __tablename__ = "videos"
-    __table_args__ = (UniqueConstraint("topic_id", "episode"),)
+    __table_args__ = (
+        Index(
+            "uq_videos_episode",
+            "topic_id",
+            "episode",
+            unique=True,
+            postgresql_where=text("parent_id IS NULL"),
+        ),
+        Index(
+            "uq_videos_short",
+            "parent_id",
+            "episode",
+            unique=True,
+            postgresql_where=text("parent_id IS NOT NULL"),
+        ),
+    )
 
     topic_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"))
     episode: Mapped[int] = mapped_column(default=1, server_default="1")
     title: Mapped[str]
     status: Mapped[Status] = status_column()
+    format: Mapped[VideoFormat] = mapped_column(
+        enum_type(VideoFormat, "video_format"), default=VideoFormat.LONG, server_default="long"
+    )
+    # The long video a short was made from.
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"))
     # From the episode plan: {"outcomes": [...], "outline": [...]}. None for videos added by hand.
+    # A short's also has "short": the moment it was picked for (graph.schemas.ShortPlan).
     plan: Mapped[dict[str, Any] | None]
     # How the narration is spoken: provider, voice, speed, scene gap (api/schemas/voiceover.py).
     # Empty means the defaults.

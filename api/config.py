@@ -66,6 +66,7 @@ class Settings(BaseSettings):
             "fact_check": self.model_fact_check,
             "plan_episodes": self.model_plan,
             "write_script": self.model_script,
+            "pick_shorts": self.model_script,
             "write_scene": self.model_visuals,
             "write_scene_fallback": self.model_visuals_fallback,
             "check_coverage": self.model_fact_check,

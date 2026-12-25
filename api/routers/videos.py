@@ -3,10 +3,10 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Job, JobKind, Scene, Source, Topic, Video
+from api.db.models import Job, JobKind, Scene, Source, Topic, Video, VideoFormat
 from api.deps import RedisClient, Session
 from api.jobs import (
     answer_review,
@@ -24,8 +24,11 @@ from api.schemas.videos import (
     SceneEdit,
     SceneOut,
     ScriptView,
+    ShortMoment,
     VideoDetail,
+    VideoRef,
     VideoStages,
+    WriteScript,
 )
 from api.status import Status
 from api.voiceover import voice_stage
@@ -48,6 +51,11 @@ async def get_video(video_id: uuid.UUID, session: Session) -> VideoDetail:
     topic = await session.get(Topic, video.topic_id)
     assert topic is not None
     job = await latest_video_job(session, video.id, JobKind.WRITE_SCRIPT)
+    parent = await session.get(Video, video.parent_id) if video.parent_id else None
+    shorts = await session.scalars(
+        select(Video).where(Video.parent_id == video.id).order_by(Video.episode)
+    )
+    moment = (video.plan or {}).get("short")
     return VideoDetail(
         id=video.id,
         topic_id=topic.id,
@@ -61,7 +69,15 @@ async def get_video(video_id: uuid.UUID, session: Session) -> VideoDetail:
             voice=await voice_stage(session, video),
             render=await render_stage(session, video),
         ),
+        format=video.format,
+        parent=_ref(parent) if parent else None,
+        short=ShortMoment.model_validate(moment) if moment else None,
+        shorts=[_ref(short) for short in shorts],
     )
+
+
+def _ref(video: Video) -> VideoRef:
+    return VideoRef(id=video.id, episode=video.episode, title=video.title)
 
 
 @router.get("/{video_id}/script", responses=NOT_FOUND)
@@ -72,20 +88,38 @@ async def get_script(video_id: uuid.UUID, session: Session) -> ScriptView:
 
 @router.post("/{video_id}/script", status_code=status.HTTP_202_ACCEPTED, responses=NOT_FOUND)
 async def write_script(
-    video_id: uuid.UUID, request: Request, session: Session, redis: RedisClient
+    video_id: uuid.UUID,
+    request: Request,
+    session: Session,
+    redis: RedisClient,
+    body: WriteScript | None = None,
 ) -> ScriptView:
-    """Start writing the script; it pauses for your review when written."""
+    """Start writing the script; it pauses for your review when written. With `shorts`, up to 3
+    moments of the first draft are picked for 9:16 shorts, each written as its own script."""
     video = await get_video_or_404(session, video_id)
     if not video.plan:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail="This video has no episode plan"
         )
+    shorts = bool(body and body.shorts)
+    if shorts and video.format == VideoFormat.SHORT:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail="A short can't have shorts of its own"
+        )
+    if shorts and await session.scalar(select(func.count()).where(Video.parent_id == video.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="This video has its shorts already")
     latest = await latest_video_job(session, video.id, JobKind.WRITE_SCRIPT)
     if latest and latest.status != Status.FAILED:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="This video already has a script")
     budget = request.app.state.settings.job_budget_usd
     await start_job(
-        session, redis, JobKind.WRITE_SCRIPT, budget, topic_id=video.topic_id, video_id=video.id
+        session,
+        redis,
+        JobKind.WRITE_SCRIPT,
+        budget,
+        topic_id=video.topic_id,
+        video_id=video.id,
+        params={"shorts": True} if shorts else None,
     )
     return await script_view(session, video)
 

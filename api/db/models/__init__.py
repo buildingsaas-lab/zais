@@ -12,7 +12,7 @@ from api.db.models.research import (
     TopicSource,
     Verdict,
 )
-from api.db.models.topics import Scene, SceneVisual, Topic, TopicFormat, Video
+from api.db.models.topics import Scene, SceneVisual, Topic, TopicFormat, Video, VideoFormat
 
 __all__ = [
     "EMBEDDING_SIZE",
@@ -39,5 +39,6 @@ __all__ = [
     "TopicSource",
     "Verdict",
     "Video",
+    "VideoFormat",
     "VoiceProvider",
 ]

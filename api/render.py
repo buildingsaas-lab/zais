@@ -28,6 +28,7 @@ from api.voiceover import (
     voice_settings,
 )
 from render.composition import Composition, VideoScene, compose, render_key
+from render.frame import Frame, frame_for
 from render.hyperframes_backend import VERSION
 from render.renderer import OutputSettings
 from render.theme import BUILDING_SAAS
@@ -47,9 +48,17 @@ def render_settings(video: Video) -> RenderSettings:
     return RenderSettings.model_validate(video.render_settings)
 
 
-def output_settings(settings: RenderSettings) -> OutputSettings:
+def frame_of(video: Video) -> Frame:
+    """A short is 9:16; a long video, 16:9."""
+    return frame_for(video.format.value)
+
+
+def output_settings(settings: RenderSettings, frame: Frame) -> OutputSettings:
     return OutputSettings(
-        quality=settings.quality, fps=settings.fps, resolution=settings.resolution
+        quality=settings.quality,
+        fps=settings.fps,
+        resolution=settings.resolution,
+        orientation=frame.orientation,
     )
 
 
@@ -148,17 +157,20 @@ def render_scenes(
     return ready
 
 
-def composition_of(scenes: list[VideoScene], voice: VoiceSettings) -> Composition:
-    return compose(scenes, BUILDING_SAAS, gap=voice.scene_gap_ms / 1000)
+def composition_of(scenes: list[VideoScene], voice: VoiceSettings, frame: Frame) -> Composition:
+    return compose(scenes, BUILDING_SAAS, gap=voice.scene_gap_ms / 1000, frame=frame)
 
 
-def composition_key(composition: Composition, settings: RenderSettings) -> str:
+def composition_key(composition: Composition, settings: RenderSettings, frame: Frame) -> str:
     """The render cache key for these scenes with these settings, on this backend version."""
-    return render_key(composition, output_settings(settings), f"{settings.backend}@{VERSION}")
+    output = output_settings(settings, frame)
+    return render_key(composition, output, f"{settings.backend}@{VERSION}")
 
 
-def current_key(composition: Composition | None, settings: RenderSettings) -> str | None:
-    return composition_key(composition, settings) if composition else None
+def current_key(
+    composition: Composition | None, settings: RenderSettings, frame: Frame
+) -> str | None:
+    return composition_key(composition, settings, frame) if composition else None
 
 
 def blockers(
@@ -204,12 +216,13 @@ async def render_stage(session: AsyncSession, video: Video) -> Status:
     clips = await latest_clips(session, scenes)
     voice = voice_settings(video)
     ready = render_scenes(scenes, clips, voice)
-    composition = composition_of(ready, voice) if ready else None
+    frame = frame_of(video)
+    composition = composition_of(ready, voice, frame) if ready else None
     return render_status(
         approved=script_approved(scenes),
         scene_job=await latest_video_job(session, video.id, JobKind.WRITE_SCENES),
         render_job=await latest_video_job(session, video.id, JobKind.RENDER),
         render=await latest_render(session, video.id),
-        key=current_key(composition, render_settings(video)),
+        key=current_key(composition, render_settings(video), frame),
         scenes_ready=ready is not None,
     )

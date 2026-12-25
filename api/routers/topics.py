@@ -18,7 +18,11 @@ router = APIRouter(prefix="/topics", tags=["topics"])
 
 @router.get("")
 async def list_topics(session: Session) -> list[TopicSummary]:
-    video_count = select(func.count()).where(Video.topic_id == Topic.id).scalar_subquery()
+    video_count = (
+        select(func.count())
+        .where(Video.topic_id == Topic.id, Video.parent_id.is_(None))
+        .scalar_subquery()
+    )
     rows = await session.execute(select(Topic, video_count).order_by(Topic.created_at.desc()))
     return [
         TopicSummary.model_validate(topic).model_copy(update={"video_count": count})
@@ -60,8 +64,13 @@ async def get_topic(topic_id: uuid.UUID, session: Session) -> TopicDetail:
         video.script_status = script_status(job)
         video.voice_status = await voice_stage(session, rows[video.id])
         video.render_status = await render_stage(session, rows[video.id])
+    # Shorts are listed under the long video they were made from, not as episodes.
+    long = [video for video in detail.videos if rows[video.id].parent_id is None]
+    for video in long:
+        video.shorts = [s for s in detail.videos if rows[s.id].parent_id == video.id]
     return detail.model_copy(
         update={
+            "videos": long,
             "analysis_job_id": analysis.id if analysis else None,
             "research": await research_summary(session, topic.id),
         }

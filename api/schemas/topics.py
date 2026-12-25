@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.db.models import TopicFormat
+from api.db.models import TopicFormat, VideoFormat
 from api.schemas.research import ResearchSummary
 from api.status import Status
 from graph.schemas import TopicDecision
@@ -33,9 +33,11 @@ class VideoSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    # A long video's episode in its topic; a short's number under its long video.
     episode: int
     title: str
     status: Status
+    format: VideoFormat = VideoFormat.LONG
     # From the topic's episode plan; None for a video added by hand.
     plan: VideoPlan | None
     # Where its script is: not started, being written, waiting for review, approved.
@@ -43,6 +45,8 @@ class VideoSummary(BaseModel):
     # Where its voiceover is: not started, being made, a clip to redo or check, done.
     voice_status: Status = Status.NOT_STARTED
     render_status: Status = Status.NOT_STARTED
+    # A long video's shorts (9:16), in order.
+    shorts: list["VideoSummary"] = Field(default_factory=list)
 
 
 class TopicSummary(BaseModel):
@@ -58,7 +62,7 @@ class TopicSummary(BaseModel):
     format: TopicFormat | None
     created_at: datetime
     updated_at: datetime
-    # How many videos the topic has (the episode plan adds them).
+    # How many long videos the topic has (the episode plan adds them); shorts aren't counted.
     video_count: int = 0
 
 
