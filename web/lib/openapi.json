@@ -1,30 +1,6 @@
 {
   "components": {
     "schemas": {
-      "ChartBar": {
-        "properties": {
-          "label": {
-            "maxLength": 18,
-            "title": "Label",
-            "type": "string"
-          },
-          "source_id": {
-            "title": "Source Id",
-            "type": "string"
-          },
-          "value": {
-            "title": "Value",
-            "type": "number"
-          }
-        },
-        "required": [
-          "label",
-          "value",
-          "source_id"
-        ],
-        "title": "ChartBar",
-        "type": "object"
-      },
       "ClaimOut": {
         "properties": {
           "source_id": {
@@ -241,33 +217,6 @@
           "score"
         ],
         "title": "DecisionSignal",
-        "type": "object"
-      },
-      "FlowEdge": {
-        "description": "An arrow between two flowchart nodes, by their number (1 for the first node).",
-        "properties": {
-          "label": {
-            "default": "",
-            "maxLength": 20,
-            "title": "Label",
-            "type": "string"
-          },
-          "source": {
-            "minimum": 1.0,
-            "title": "Source",
-            "type": "integer"
-          },
-          "target": {
-            "minimum": 1.0,
-            "title": "Target",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "source",
-          "target"
-        ],
-        "title": "FlowEdge",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -500,7 +449,7 @@
           "analyze_topic",
           "write_script",
           "voiceover",
-          "plan_visuals",
+          "write_scenes",
           "render"
         ],
         "title": "JobKind",
@@ -902,6 +851,10 @@
       },
       "RenderScene": {
         "properties": {
+          "can_write": {
+            "title": "Can Write",
+            "type": "boolean"
+          },
           "duration": {
             "anyOf": [
               {
@@ -921,23 +874,8 @@
             "title": "Narration",
             "type": "string"
           },
-          "plan": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SceneVisualPlan"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "plan_state": {
-            "enum": [
-              "missing",
-              "stale",
-              "ready"
-            ],
-            "title": "Plan State",
+          "note": {
+            "title": "Note",
             "type": "string"
           },
           "position": {
@@ -964,6 +902,13 @@
             ],
             "title": "Start"
           },
+          "stills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stills",
+            "type": "array"
+          },
           "suggested": {
             "enum": [
               "title_card",
@@ -975,8 +920,21 @@
             "title": "Suggested",
             "type": "string"
           },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
+            "type": "string"
+          },
+          "visual_state": {
+            "enum": [
+              "missing",
+              "stale",
+              "ready"
+            ],
+            "title": "Visual State",
             "type": "string"
           },
           "voice_start": {
@@ -996,6 +954,10 @@
             },
             "title": "Words",
             "type": "array"
+          },
+          "writer": {
+            "title": "Writer",
+            "type": "string"
           }
         },
         "required": [
@@ -1006,8 +968,12 @@
           "headline",
           "narration",
           "suggested",
-          "plan",
-          "plan_state",
+          "visual_state",
+          "writer",
+          "summary",
+          "note",
+          "stills",
+          "can_write",
           "start",
           "voice_start",
           "duration",
@@ -1068,16 +1034,6 @@
             "title": "Can Render",
             "type": "boolean"
           },
-          "plan_job": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/JobSummary"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "render": {
             "anyOf": [
               {
@@ -1089,6 +1045,16 @@
             ]
           },
           "render_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scene_job": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/JobSummary"
@@ -1115,26 +1081,39 @@
           "status": {
             "$ref": "#/components/schemas/Status"
           },
-          "to_plan": {
-            "title": "To Plan",
+          "to_write": {
+            "title": "To Write",
             "type": "integer"
           },
           "video_id": {
             "format": "uuid",
             "title": "Video Id",
             "type": "string"
+          },
+          "write_budget_usd": {
+            "title": "Write Budget Usd",
+            "type": "number"
+          },
+          "writers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Writers",
+            "type": "array"
           }
         },
         "required": [
           "video_id",
           "status",
           "script_approved",
-          "plan_job",
+          "scene_job",
           "render_job",
           "settings",
           "scenes",
           "render",
-          "to_plan",
+          "to_write",
+          "writers",
+          "write_budget_usd",
           "can_render",
           "blockers"
         ],
@@ -1392,6 +1371,19 @@
         "title": "ReviewAnswer",
         "type": "object"
       },
+      "RewriteScene": {
+        "description": "Write one scene again, changing it as the note says. The note stays with the scene and is\ngiven to its writer every time; an empty note clears it.",
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "RewriteScene",
+        "type": "object"
+      },
       "SceneEdit": {
         "properties": {
           "narration": {
@@ -1503,115 +1495,6 @@
         ],
         "title": "SceneVisual",
         "type": "string"
-      },
-      "SceneVisualPlan": {
-        "description": "A scene's plan as saved and reviewed: chart values carry the source they came from.",
-        "properties": {
-          "bars": {
-            "items": {
-              "$ref": "#/components/schemas/ChartBar"
-            },
-            "maxItems": 6,
-            "title": "Bars",
-            "type": "array"
-          },
-          "code": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 14,
-            "title": "Code",
-            "type": "array"
-          },
-          "code_before": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 14,
-            "title": "Code Before",
-            "type": "array"
-          },
-          "design": {
-            "enum": [
-              "title",
-              "points",
-              "code",
-              "code_focus",
-              "diff",
-              "flow",
-              "chart"
-            ],
-            "title": "Design",
-            "type": "string"
-          },
-          "edges": {
-            "items": {
-              "$ref": "#/components/schemas/FlowEdge"
-            },
-            "maxItems": 8,
-            "title": "Edges",
-            "type": "array"
-          },
-          "emphasis": {
-            "default": "",
-            "maxLength": 30,
-            "title": "Emphasis",
-            "type": "string"
-          },
-          "focus": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 3,
-            "title": "Focus",
-            "type": "array"
-          },
-          "language": {
-            "default": "python",
-            "enum": [
-              "python",
-              "typescript",
-              "bash",
-              "text"
-            ],
-            "title": "Language",
-            "type": "string"
-          },
-          "nodes": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 6,
-            "title": "Nodes",
-            "type": "array"
-          },
-          "points": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 4,
-            "title": "Points",
-            "type": "array"
-          },
-          "text_scale": {
-            "default": 1.0,
-            "maximum": 1.0,
-            "minimum": 0.5,
-            "title": "Text Scale",
-            "type": "number"
-          },
-          "unit": {
-            "default": "",
-            "maxLength": 12,
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "design"
-        ],
-        "title": "SceneVisualPlan",
-        "type": "object"
       },
       "ScriptView": {
         "properties": {
@@ -2990,7 +2873,7 @@
         ]
       },
       "post": {
-        "description": "Render the video once every scene has a current plan and clip.",
+        "description": "Render the video once every scene is written for its current clip.",
         "operationId": "make_render_videos__video_id__render_post",
         "parameters": [
           {
@@ -3092,6 +2975,53 @@
         ]
       }
     },
+    "/videos/{video_id}/scenes/write": {
+      "post": {
+        "description": "Write the scenes whose file is missing or stale. Scenes that still match are kept.",
+        "operationId": "write_scenes_videos__video_id__scenes_write_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Scenes",
+        "tags": [
+          "render"
+        ]
+      }
+    },
     "/videos/{video_id}/scenes/{scene_id}": {
       "patch": {
         "description": "Save an edit while the script waits for review, or once it's approved. A new narration\ngets a new hash, so only this scene's voiceover clip and render go stale.",
@@ -3159,10 +3089,10 @@
         ]
       }
     },
-    "/videos/{video_id}/scenes/{scene_id}/visual": {
-      "put": {
-        "description": "Save a reviewed plan: edited code, labels or points, or another design. The same rules as\nthe planner's apply, so what is saved fits the frame.",
-        "operationId": "save_scene_visual_videos__video_id__scenes__scene_id__visual_put",
+    "/videos/{video_id}/scenes/{scene_id}/rewrite": {
+      "post": {
+        "description": "Write one scene again, as its note asks. The scene as it is stays until the new one is\nready; other scenes that are missing or stale are written too.",
+        "operationId": "rewrite_scene_videos__video_id__scenes__scene_id__rewrite_post",
         "parameters": [
           {
             "in": "path",
@@ -3189,14 +3119,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SceneVisualPlan"
+                "$ref": "#/components/schemas/RewriteScene"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3220,7 +3150,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Save Scene Visual",
+        "summary": "Rewrite Scene",
         "tags": [
           "render"
         ]
@@ -3371,53 +3301,6 @@
         "summary": "Review Script",
         "tags": [
           "videos"
-        ]
-      }
-    },
-    "/videos/{video_id}/visuals": {
-      "post": {
-        "description": "Plan the scenes whose plan is missing or stale. Plans that still match are kept.",
-        "operationId": "plan_visuals_videos__video_id__visuals_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "video_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Video Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenderView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "description": "Video not found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Plan Visuals",
-        "tags": [
-          "render"
         ]
       }
     },

@@ -10,24 +10,19 @@ import {
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/critic-log";
 import { RenderSettingsForm } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/render-settings-form";
 import {
-  DESIGNS,
-  ScenePlanEditor,
-} from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/scene-plan-editor";
+  SceneWriting,
+  VISUAL_STATUS,
+  writerLabel,
+} from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/scene-writing";
 import { StatusDot } from "@/components/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { JobDetail, RenderScene, RenderView, Status } from "@/lib/api";
+import type { JobDetail, RenderScene, RenderView } from "@/lib/api";
 import { formatTimestamp, sceneNumber } from "@/lib/format";
 
-const PLAN_STATUS: Record<RenderScene["plan_state"], { status: Status; label: string }> = {
-  ready: { status: "done", label: "plan ready" },
-  stale: { status: "needs_you", label: "plan older than the narration" },
-  missing: { status: "not_started", label: "no plan yet" },
-};
-
 /**
- * A video's render: the latest MP4 (or the selected scene's plan, before the first render), the
- * scene timeline and word timings, the selected scene's plan to review, then the render
- * settings and the critic log, live while a render job runs.
+ * A video's render: the latest MP4 (or the selected scene's still, before the first render), the
+ * scene timeline and word timings, the selected scene as written (with a note to rewrite it),
+ * then the render settings and the critic log, live while a render job runs.
  */
 export function LiveRenderPanel({
   view,
@@ -76,7 +71,7 @@ export function LiveRenderPanel({
               className="aspect-video w-full rounded-md bg-zinc-950"
             />
           ) : (
-            <PlanPreview scene={selected} />
+            <ScenePreview scene={selected} />
           )}
 
           <section aria-labelledby="timeline-heading" className="flex flex-col gap-2">
@@ -91,7 +86,7 @@ export function LiveRenderPanel({
             <ol className="flex gap-1 overflow-x-auto pb-1">
               {view.scenes.map((scene) => {
                 const isSelected = scene.scene_id === selected.scene_id;
-                const plan = PLAN_STATUS[scene.plan_state];
+                const visual = VISUAL_STATUS[scene.visual_state];
                 return (
                   <li
                     key={scene.scene_id}
@@ -101,7 +96,7 @@ export function LiveRenderPanel({
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      aria-label={`Scene ${scene.position}: ${scene.title}, ${plan.label}`}
+                      aria-label={`Scene ${scene.position}: ${scene.title}, ${visual.label}`}
                       onClick={() => select(scene)}
                       className={cn(
                         "w-full rounded px-1.5 py-2 text-left",
@@ -109,7 +104,7 @@ export function LiveRenderPanel({
                       )}
                     >
                       <span className="flex items-center gap-1.5 font-mono text-[11px]">
-                        <StatusDot status={plan.status} />
+                        <StatusDot status={visual.status} />
                         {sceneNumber(scene.position)}
                       </span>
                       <span className="block truncate text-xs font-medium">{scene.title}</span>
@@ -121,8 +116,8 @@ export function LiveRenderPanel({
             <WordTimings scene={selected} time={videoUrl ? time : null} />
           </section>
 
-          <ScenePlanEditor
-            key={`${selected.scene_id}:${selected.plan_state}:${JSON.stringify(selected.plan)}`}
+          <SceneWriting
+            key={`${selected.scene_id}:${selected.visual_state}:${selected.note}`}
             videoId={view.video_id}
             scene={selected}
             isBusy={isBusy}
@@ -148,32 +143,31 @@ export function LiveRenderPanel({
   );
 }
 
-/** Before the first render: what the selected scene will show, from its plan. */
-function PlanPreview({ scene }: { scene: RenderScene }) {
-  const design = scene.plan ? DESIGNS[scene.plan.design] : "Not planned yet";
+/** Before the first render: the selected scene's middle still, or its headline until written. */
+function ScenePreview({ scene }: { scene: RenderScene }) {
+  const still = scene.stills[Math.floor(scene.stills.length / 2)];
+  const label = scene.writer ? writerLabel(scene.writer) : "Not written yet";
+  if (still) {
+    return (
+      // Small JPEGs straight from the media store: nothing for next/image to do.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={still}
+        alt={`Scene ${scene.position} as written: ${scene.summary || scene.headline}`}
+        className="aspect-video w-full rounded-md bg-zinc-950 object-cover"
+      />
+    );
+  }
   return (
     <div
       role="img"
-      aria-label={`Scene ${scene.position}: ${design}. ${scene.headline}`}
+      aria-label={`Scene ${scene.position}: ${label}. ${scene.headline}`}
       className="flex aspect-video flex-col justify-end gap-3 rounded-md bg-zinc-950 p-6 text-zinc-50 sm:p-8"
     >
       <span className="font-mono text-[13px] text-zinc-300">
-        {scene.section} · Scene {sceneNumber(scene.position)} · {design}
+        {scene.section} · Scene {sceneNumber(scene.position)} · {label}
       </span>
       <p className="text-lg font-semibold sm:text-2xl">{scene.headline || scene.title}</p>
-      {scene.plan?.design === "points" && (
-        <ul className="list-disc pl-5 text-sm text-zinc-300 sm:text-base">
-          {scene.plan.points?.map((point) => <li key={point}>{point}</li>)}
-        </ul>
-      )}
-      {scene.plan && ["code", "code_focus", "diff"].includes(scene.plan.design) && (
-        <pre className="overflow-hidden font-mono text-xs leading-relaxed text-zinc-300 sm:text-sm">
-          {scene.plan.code?.slice(0, 6).join("\n")}
-        </pre>
-      )}
-      {scene.plan?.design === "flow" && (
-        <p className="font-mono text-xs text-zinc-300 sm:text-sm">{scene.plan.nodes?.join(" → ")}</p>
-      )}
     </div>
   );
 }
@@ -218,8 +212,8 @@ function NoCritic() {
         </CardTitle>
         <CardDescription>
           Every render is checked: layout, type size and contrast before it renders, then its
-          length, picture, sound and first frame. Text that doesn&apos;t fit is made smaller and
-          tried again, up to 3 tries.
+          length, picture, sound and first frame. A scene that fails goes back to its writer with
+          what was wrong, and the render tries again, up to 3 tries.
         </CardDescription>
       </CardHeader>
     </Card>

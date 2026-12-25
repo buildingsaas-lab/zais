@@ -38,8 +38,7 @@ export type RenderView = Schemas["RenderView"];
 export type RenderScene = Schemas["RenderScene"];
 export type RenderOut = Schemas["RenderOut"];
 export type RenderSettings = Schemas["RenderSettings"];
-export type SceneVisualPlan = Schemas["SceneVisualPlan"];
-export type SceneDesign = SceneVisualPlan["design"];
+export type VisualState = RenderScene["visual_state"];
 /** The single-video-or-series call and the scored rubric behind it. */
 export type TopicDecision = Schemas["TopicDecision"];
 export type DecisionSignal = Schemas["DecisionSignal"];

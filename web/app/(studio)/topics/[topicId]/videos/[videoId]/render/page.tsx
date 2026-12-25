@@ -10,8 +10,8 @@ import {
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/load-video";
 import { LiveRenderPanel } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/live-render-panel";
 import {
-  PlanVisuals,
   RenderVideo,
+  WriteScenes,
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/render-actions";
 import { RenderPanel } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/render-panel";
 import { StageEmpty } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/stage-empty";
@@ -49,25 +49,32 @@ async function RenderStage({ params }: Pick<RenderPageProps, "params">) {
   return page.isSample ? <SampleRender page={page} /> : <LiveRender page={page} />;
 }
 
-const PLANNING = {
-  title: "Planning the visuals",
+const WRITING = {
+  title: "Writing the scenes",
   description:
-    "The local model picks a design for each scene and fills it from the narration. Plans you saved are kept. You can leave this page.",
+    "Claude Code writes each scene, three at a time, checking it and looking at its frames. Scenes that are current are kept. You can leave this page.",
 };
 
-/** A video from the API: plans per scene, then the render and its critic log. */
+/** A video from the API: each scene written, then the render and its critic log. */
 async function LiveRender({ page }: { page: VideoPage }) {
   const { topic, video } = page;
   const loaded = await getRender(video.id);
   if (loaded.error) return <Unavailable what="this render" />;
   const view = loaded.data;
-  const [planJob, renderJob] = await Promise.all([busyJob(view.plan_job), busyJob(view.render_job)]);
+  const [sceneJob, renderJob] = await Promise.all([busyJob(view.scene_job), busyJob(view.render_job)]);
   const isBusy = view.status === "running";
   const isRendered = view.render?.status === "done" && view.render.current;
 
   const actions = view.script_approved ? (
     <>
-      {view.to_plan > 0 && <PlanVisuals videoId={video.id} toPlan={view.to_plan} isBusy={isBusy} />}
+      {view.to_write > 0 && (
+        <WriteScenes
+          videoId={video.id}
+          toWrite={view.to_write}
+          budget={view.write_budget_usd}
+          isBusy={isBusy}
+        />
+      )}
       {isRendered ? (
         <Button asChild>
           <Link href={videoHref(topic.id, video.id, "repurpose")}>Continue to repurpose</Link>
@@ -87,7 +94,7 @@ async function LiveRender({ page }: { page: VideoPage }) {
         summary={liveSummary(view)}
         actions={actions}
       />
-      {planJob && <JobProgress job={planJob} {...PLANNING} />}
+      {sceneJob && <JobProgress job={sceneJob} {...WRITING} />}
       {view.script_approved ? (
         <>
           {view.blockers.length > 0 && !isBusy && (
@@ -101,7 +108,7 @@ async function LiveRender({ page }: { page: VideoPage }) {
       ) : (
         <StageEmpty
           title="No render yet"
-          description="Once the script is approved, each scene gets a voiceover clip and a visual plan, then the video renders."
+          description="Once the script is approved, each scene gets a voiceover clip and is written as an animated scene, then the video renders."
           action={{ label: "Go to script", href: videoHref(topic.id, video.id, "script") }}
         />
       )}
@@ -143,11 +150,11 @@ function liveSummary(view: RenderView): string {
   const last = view.scenes.at(-1);
   const length =
     last?.start != null && last.duration != null ? formatClock(last.start + last.duration) : null;
-  const planned = view.scenes.length - view.to_plan;
+  const written = view.scenes.filter((scene) => scene.visual_state === "ready").length;
   return [
     `${view.scenes.length} scenes`,
     length,
-    `${planned} of ${view.scenes.length} planned`,
+    `${written} of ${view.scenes.length} written`,
   ]
     .filter(Boolean)
     .join(" · ");

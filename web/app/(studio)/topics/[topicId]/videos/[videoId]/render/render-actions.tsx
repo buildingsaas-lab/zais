@@ -6,28 +6,32 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useRenderCommands } from "@/lib/render-commands";
 
-/** Plan the scenes whose plan is missing or older than their narration. */
-export function PlanVisuals({
+/** Write the scenes that are missing or older than their narration or clip. Claude Code writes
+ * on its plan; the API, if it has to step in, is held to the budget shown. */
+export function WriteScenes({
   videoId,
-  toPlan,
+  toWrite,
+  budget,
   isBusy,
 }: {
   videoId: string;
-  toPlan: number;
+  toWrite: number;
+  budget: number;
   isBusy: boolean;
 }) {
   return (
     <Command
       videoId={videoId}
-      run={(commands) => commands.planVisuals()}
-      label={`Plan visuals (${toPlan})`}
+      run={(commands) => commands.writeScenes()}
+      label={`Write scenes (${toWrite})`}
+      hint={`On your Claude plan; the API, if needed, up to $${budget.toFixed(2)}`}
       variant="outline"
-      disabled={isBusy || toPlan === 0}
+      disabled={isBusy || toWrite === 0}
     />
   );
 }
 
-/** Render the video once every scene has a current plan and clip. */
+/** Render the video once every scene is written for its current clip. */
 export function RenderVideo({
   videoId,
   hasRender,
@@ -52,12 +56,14 @@ function Command({
   videoId,
   run,
   label,
+  hint,
   variant,
   disabled,
 }: {
   videoId: string;
   run: (commands: ReturnType<typeof useRenderCommands>) => Promise<string | null>;
   label: string;
+  hint?: string;
   variant: "default" | "outline";
   disabled: boolean;
 }) {
@@ -76,6 +82,7 @@ function Command({
       <Button variant={variant} disabled={disabled || commands.isPending} onClick={start}>
         {commands.isPending ? "Starting…" : label}
       </Button>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

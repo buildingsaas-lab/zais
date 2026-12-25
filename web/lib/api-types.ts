@@ -188,7 +188,7 @@ export interface paths {
         put?: never;
         /**
          * Make Render
-         * @description Render the video once every scene has a current plan and clip.
+         * @description Render the video once every scene is written for its current clip.
          */
         post: operations["make_render_videos__video_id__render_post"];
         delete?: never;
@@ -217,6 +217,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{video_id}/scenes/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Scenes
+         * @description Write the scenes whose file is missing or stale. Scenes that still match are kept.
+         */
+        post: operations["write_scenes_videos__video_id__scenes_write_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/videos/{video_id}/scenes/{scene_id}": {
         parameters: {
             query?: never;
@@ -238,7 +258,7 @@ export interface paths {
         patch: operations["edit_scene_videos__video_id__scenes__scene_id__patch"];
         trace?: never;
     };
-    "/videos/{video_id}/scenes/{scene_id}/visual": {
+    "/videos/{video_id}/scenes/{scene_id}/rewrite": {
         parameters: {
             query?: never;
             header?: never;
@@ -246,13 +266,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Save Scene Visual
-         * @description Save a reviewed plan: edited code, labels or points, or another design. The same rules as
-         *     the planner's apply, so what is saved fits the frame.
+         * Rewrite Scene
+         * @description Write one scene again, as its note asks. The scene as it is stays until the new one is
+         *     ready; other scenes that are missing or stale are written too.
          */
-        put: operations["save_scene_visual_videos__video_id__scenes__scene_id__visual_put"];
-        post?: never;
+        post: operations["rewrite_scene_videos__video_id__scenes__scene_id__rewrite_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -294,26 +314,6 @@ export interface paths {
          * @description Approve the script, or ask for changes (with a note). The script job carries on.
          */
         post: operations["review_script_videos__video_id__script_review_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/videos/{video_id}/visuals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Plan Visuals
-         * @description Plan the scenes whose plan is missing or stale. Plans that still match are kept.
-         */
-        post: operations["plan_visuals_videos__video_id__visuals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -385,15 +385,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** ChartBar */
-        ChartBar: {
-            /** Label */
-            label: string;
-            /** Source Id */
-            source_id: string;
-            /** Value */
-            value: number;
-        };
         /** ClaimOut */
         ClaimOut: {
             /**
@@ -482,21 +473,6 @@ export interface components {
             /** Value */
             value: string;
         };
-        /**
-         * FlowEdge
-         * @description An arrow between two flowchart nodes, by their number (1 for the first node).
-         */
-        FlowEdge: {
-            /**
-             * Label
-             * @default
-             */
-            label: string;
-            /** Source */
-            source: number;
-            /** Target */
-            target: number;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -565,7 +541,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "analyze_topic" | "write_script" | "voiceover" | "plan_visuals" | "render";
+        JobKind: "analyze_topic" | "write_script" | "voiceover" | "write_scenes" | "render";
         /**
          * JobResume
          * @description Continue a job that paused over budget, with a higher budget.
@@ -721,18 +697,16 @@ export interface components {
         };
         /** RenderScene */
         RenderScene: {
+            /** Can Write */
+            can_write: boolean;
             /** Duration */
             duration: number | null;
             /** Headline */
             headline: string;
             /** Narration */
             narration: string;
-            plan: components["schemas"]["SceneVisualPlan"] | null;
-            /**
-             * Plan State
-             * @enum {string}
-             */
-            plan_state: "missing" | "stale" | "ready";
+            /** Note */
+            note: string;
             /** Position */
             position: number;
             /**
@@ -744,17 +718,28 @@ export interface components {
             section: string;
             /** Start */
             start: number | null;
+            /** Stills */
+            stills: string[];
             /**
              * Suggested
              * @enum {string}
              */
             suggested: "title_card" | "code" | "diagram" | "chart" | "screen";
+            /** Summary */
+            summary: string;
             /** Title */
             title: string;
+            /**
+             * Visual State
+             * @enum {string}
+             */
+            visual_state: "missing" | "stale" | "ready";
             /** Voice Start */
             voice_start: number | null;
             /** Words */
             words: components["schemas"]["WordTiming"][];
+            /** Writer */
+            writer: string;
         };
         /**
          * RenderSettings
@@ -788,22 +773,26 @@ export interface components {
             blockers: string[];
             /** Can Render */
             can_render: boolean;
-            plan_job: components["schemas"]["JobSummary"] | null;
             render: components["schemas"]["RenderOut"] | null;
             render_job: components["schemas"]["JobSummary"] | null;
+            scene_job: components["schemas"]["JobSummary"] | null;
             /** Scenes */
             scenes: components["schemas"]["RenderScene"][];
             /** Script Approved */
             script_approved: boolean;
             settings: components["schemas"]["RenderSettings"];
             status: components["schemas"]["Status"];
-            /** To Plan */
-            to_plan: number;
+            /** To Write */
+            to_write: number;
             /**
              * Video Id
              * Format: uuid
              */
             video_id: string;
+            /** Write Budget Usd */
+            write_budget_usd: number;
+            /** Writers */
+            writers: string[];
         };
         /** ResearchFact */
         ResearchFact: {
@@ -919,6 +908,18 @@ export interface components {
              */
             note: string;
         };
+        /**
+         * RewriteScene
+         * @description Write one scene again, changing it as the note says. The note stays with the scene and is
+         *     given to its writer every time; an empty note clears it.
+         */
+        RewriteScene: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** SceneEdit */
         SceneEdit: {
             /** Narration */
@@ -956,52 +957,6 @@ export interface components {
          * @enum {string}
          */
         SceneVisual: "title_card" | "code" | "diagram" | "chart" | "screen";
-        /**
-         * SceneVisualPlan
-         * @description A scene's plan as saved and reviewed: chart values carry the source they came from.
-         */
-        SceneVisualPlan: {
-            /** Bars */
-            bars?: components["schemas"]["ChartBar"][];
-            /** Code */
-            code?: string[];
-            /** Code Before */
-            code_before?: string[];
-            /**
-             * Design
-             * @enum {string}
-             */
-            design: "title" | "points" | "code" | "code_focus" | "diff" | "flow" | "chart";
-            /** Edges */
-            edges?: components["schemas"]["FlowEdge"][];
-            /**
-             * Emphasis
-             * @default
-             */
-            emphasis: string;
-            /** Focus */
-            focus?: number[];
-            /**
-             * Language
-             * @default python
-             * @enum {string}
-             */
-            language: "python" | "typescript" | "bash" | "text";
-            /** Nodes */
-            nodes?: string[];
-            /** Points */
-            points?: string[];
-            /**
-             * Text Scale
-             * @default 1
-             */
-            text_scale: number;
-            /**
-             * Unit
-             * @default
-             */
-            unit: string;
-        };
         /** ScriptView */
         ScriptView: {
             /** Can Edit */
@@ -1864,6 +1819,44 @@ export interface operations {
             };
         };
     };
+    write_scenes_videos__video_id__scenes_write_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     edit_scene_videos__video_id__scenes__scene_id__patch: {
         parameters: {
             query?: never;
@@ -1907,7 +1900,7 @@ export interface operations {
             };
         };
     };
-    save_scene_visual_videos__video_id__scenes__scene_id__visual_put: {
+    rewrite_scene_videos__video_id__scenes__scene_id__rewrite_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1919,12 +1912,12 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SceneVisualPlan"];
+                "application/json": components["schemas"]["RewriteScene"];
             };
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2048,44 +2041,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobSummary"];
-                };
-            };
-            /** @description Video not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    plan_visuals_videos__video_id__visuals_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                video_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenderView"];
                 };
             };
             /** @description Video not found */
