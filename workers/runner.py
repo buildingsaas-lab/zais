@@ -14,9 +14,9 @@ from api.status import Status
 from workers import events
 from workers.context import Cancelled, JobContext, NeedsReview, OverBudget, Pause, Services
 from workers.jobs.analyze_topic import analyze_topic
-from workers.jobs.plan_visuals import plan_visuals
 from workers.jobs.render import render_video
 from workers.jobs.voiceover import make_voiceover
+from workers.jobs.write_scenes import write_scenes
 from workers.jobs.write_script import write_script
 
 log = logging.getLogger(__name__)
@@ -27,14 +27,15 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.ANALYZE_TOPIC: analyze_topic,
     JobKind.WRITE_SCRIPT: write_script,
     JobKind.VOICEOVER: make_voiceover,
-    JobKind.PLAN_VISUALS: plan_visuals,
+    JobKind.WRITE_SCENES: write_scenes,
     JobKind.RENDER: render_video,
 }
 
 # A job is picked up while queued, or again after a worker stopped mid-run.
 RUNNABLE = {Status.NOT_STARTED, Status.RUNNING}
-# Media work needs the memory a loaded LLM holds: one local model at a time (CLAUDE.md).
-MEDIA_KINDS = {JobKind.VOICEOVER, JobKind.RENDER}
+# Media work needs the memory a loaded LLM holds: one local model at a time (CLAUDE.md). Writing
+# scenes runs browsers for HyperFrames' checks and stills.
+MEDIA_KINDS = {JobKind.VOICEOVER, JobKind.WRITE_SCENES, JobKind.RENDER}
 
 
 async def run_job(

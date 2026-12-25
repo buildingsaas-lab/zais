@@ -16,6 +16,7 @@ from api.schemas.jobs import JobEvent, ProgressEvent, UsageEvent
 from api.storage import MediaStore
 from graph.llm import Models
 from render.renderer import Renderer
+from render.writer import SceneWriter
 from research.researcher import Research
 from voice.transcribe import Transcriber
 from voice.tts import TTSProvider
@@ -39,6 +40,8 @@ class Services:
     # Render: the backend, and the folder its projects and videos are written in.
     renderer: Renderer
     work_dir: Path
+    # Who writes each scene's file, in the order they are tried (render/writer.py).
+    scene_writers: Sequence[SceneWriter] = ()
 
 
 class Cancelled(Exception):
@@ -96,20 +99,24 @@ class JobContext:
             return list(steps)
         return list(steps[steps.index(self.job.step) + 1 :])
 
-    async def checkpoint(self, step: str, progress: float, usage: Usage | None = None) -> None:
-        """Record a finished step and what it spent, then stop if cancelled or over budget."""
+    async def checkpoint(
+        self, step: str, progress: float, usage: Usage | Sequence[Usage] | None = None
+    ) -> None:
+        """Record a finished step and what it spent (on one model or several), then stop if
+        cancelled or over budget."""
         job = self.job
         await self.session.refresh(job, ["cancel_requested"])
         job.step = step
         job.progress = progress
-        if usage:
-            job.input_tokens += usage.input_tokens
-            job.output_tokens += usage.output_tokens
-            job.cost_usd += usage.cost_usd
+        spent = [usage] if isinstance(usage, Usage) else list(usage or [])
+        for each in spent:
+            job.input_tokens += each.input_tokens
+            job.output_tokens += each.output_tokens
+            job.cost_usd += each.cost_usd
         await self.session.commit()
 
         await self.send(ProgressEvent(value=progress))
-        if usage:
+        if spent:
             await self.send(
                 UsageEvent(
                     input_tokens=job.input_tokens,

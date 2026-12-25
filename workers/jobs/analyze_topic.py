@@ -112,4 +112,4 @@ async def _finished(ctx: JobContext, research: Research, updates: dict[str, Any]
             await ctx.send(totals)
         if not cached:
             progress = research.progress() if node == "research_worker" else NODE_PROGRESS[node]
-            await ctx.checkpoint(node, progress, Usage.total(update.get("usage", [])))
+            await ctx.checkpoint(node, progress, Usage.by_model(update.get("usage", [])))

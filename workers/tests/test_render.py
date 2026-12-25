@@ -1,4 +1,4 @@
-"""After the voiceover: planning each scene's visuals, then rendering with the critic loop."""
+"""After the voiceover: writing each scene's file, then rendering with the critic loop."""
 
 import hashlib
 import shutil
@@ -22,13 +22,16 @@ from api.db.models import (
     VoiceProvider,
 )
 from api.jobs import start_job
-from api.render import render_stage
+from api.render import render_stage, still_keys
 from api.schemas.jobs import LogEvent, RenderAttemptEvent
 from api.status import Status
-from graph.schemas import DraftVisual, SceneVisualPlan
 from graph.tests.fakes import ScriptedModels
 from render.renderer import CheckReport, Finding
 from render.tests.fakes import FakeRenderer
+from render.tests.samples import written_scene
+from render.tests.scripted_writer import ScriptedWriter
+from render.title_card import WRITER as TITLE_CARD
+from render.writer import WriterUnavailable
 from research.tests.fakes import FakeResearch
 from voice.tests.fakes import FakeVoice
 from workers import events, runner
@@ -47,7 +50,8 @@ SCENES = [
     ("Intro", "A graph can stop and wait for you."),
     ("How it works", "It saves its state in Postgres first."),
 ]
-POINTS = DraftVisual(design="points", points=["It saves its state", "Postgres first"])
+SCENE = written_scene("{id}")  # what the scripted writers write, as each scene's id
+BROKEN = SCENE.replace("tl.to(", "Math.random(); tl.to(", 1)  # fails the scene contract
 
 
 @pytest.fixture
@@ -78,8 +82,23 @@ def store() -> MemoryStore:
 
 
 @pytest.fixture
+def claude_code() -> ScriptedWriter:
+    return ScriptedWriter("claude-code:claude-opus-5-5", default=SCENE)
+
+
+@pytest.fixture
+def api_writer() -> ScriptedWriter:
+    return ScriptedWriter("anthropic:claude-opus-5-5", default=SCENE)
+
+
+@pytest.fixture
 def services(
-    models: ScriptedModels, renderer: FakeRenderer, store: MemoryStore, tmp_path: Path
+    models: ScriptedModels,
+    renderer: FakeRenderer,
+    store: MemoryStore,
+    tmp_path: Path,
+    claude_code: ScriptedWriter,
+    api_writer: ScriptedWriter,
 ) -> Services:
     voice = FakeVoice()
     return Services(
@@ -91,6 +110,7 @@ def services(
         transcriber=voice,
         renderer=renderer,
         work_dir=tmp_path,
+        scene_writers=[claude_code, api_writer],
     )
 
 
@@ -155,14 +175,19 @@ async def voiced(
     return video
 
 
-def plan_every_scene(db: psycopg.Connection, video: Video) -> None:
-    """Every scene planned (as if reviewed by hand), in place of the plan job the voiceover
-    queued."""
-    db.execute("DELETE FROM jobs WHERE video_id = %s AND kind = 'plan_visuals'", (video.id,))
-    db.execute(
-        "UPDATE scenes SET visual_plan = %s, visual_hash = narration_hash WHERE video_id = %s",
-        (SceneVisualPlan(**POINTS.model_dump(exclude={"bars"})).model_dump_json(), video.id),
-    )
+@pytest.fixture
+async def written(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    voiced: Video,
+    claude_code: ScriptedWriter,
+) -> Video:
+    """The video once every scene is written (the writer's calls are then forgotten)."""
+    job = await run(sessionmaker, redis, services, voiced, JobKind.WRITE_SCENES)
+    assert job.status == Status.DONE
+    claude_code.calls.clear()
+    return voiced
 
 
 async def scenes(sessionmaker: async_sessionmaker[AsyncSession], video: Video) -> list[Scene]:
@@ -196,67 +221,158 @@ def error_in(scene: str | None) -> CheckReport:
     return CheckReport([Finding("error", "text_overflow", "Text escapes its box", scene)])
 
 
-async def test_the_voiceover_queues_a_plan_that_fills_every_scene(
+async def logs(redis: Redis, job: Job) -> list[LogEvent]:
+    return [e for r in await events.history(redis, job.id) if isinstance(e := r.event, LogEvent)]
+
+
+async def test_claude_code_writes_every_scene_with_its_stills(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
     voiced: Video,
-    models: ScriptedModels,
+    claude_code: ScriptedWriter,
+    store: MemoryStore,
 ) -> None:
-    models.replies += [POINTS, POINTS.model_copy(update={"points": ["Saved first", "Then"]})]
+    assert await stage(sessionmaker, voiced) == Status.NOT_STARTED, "nothing starts on its own"
 
-    job = await run(sessionmaker, redis, services, voiced, JobKind.PLAN_VISUALS)
+    job = await run(sessionmaker, redis, services, voiced, JobKind.WRITE_SCENES)
 
-    planned = await scenes(sessionmaker, voiced)
-    assert job.status == Status.DONE and job.input_tokens == 200
-    assert [scene.visual_plan["points"] for scene in planned if scene.visual_plan] == [
-        ["It saves its state", "Postgres first"],
-        ["Saved first", "Then"],
-    ]
-    assert all(scene.visual_hash == scene.narration_hash for scene in planned)
-    assert "key points" in str(models.calls[1][-1].content), "scene 2 knows what scene 1 shows"
+    first, second = await scenes(sessionmaker, voiced)
+    assert job.status == Status.DONE and job.progress == 1
+    assert sorted(call[0] for call in claude_code.calls) == ["s01", "s02"]
+    assert second.visual_html == SCENE.replace("{id}", "s02")
+    assert (second.visual_writer, second.visual_summary) == (
+        "claude-code:claude-opus-5-5",
+        "Scene s02 as scripted.",
+    )
+    assert first.visual_key and second.visual_key and first.visual_key != second.visual_key
+    assert job.input_tokens == 2000 and job.cost_usd == 0, "on the plan, priced at $0"
+    for scene in (first, second):
+        assert all(store.objects[key][1] == "image/jpeg" for key in still_keys(scene.visual_html))
+    details = [log.detail for log in await logs(redis, job) if log.title.startswith("Scene")]
+    assert all("$0.50 at API prices, on your plan" in (detail or "") for detail in details)
     assert await stage(sessionmaker, voiced) == Status.NEEDS_YOU  # ready to render
 
 
-async def test_planning_again_keeps_plans_that_still_match(
+async def test_the_api_writes_when_claude_code_is_out_of_usage(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
     voiced: Video,
-    models: ScriptedModels,
+    claude_code: ScriptedWriter,
+    api_writer: ScriptedWriter,
+) -> None:
+    claude_code.replies = [WriterUnavailable("Claude Code is out of plan usage")]
+
+    job = await run(sessionmaker, redis, services, voiced, JobKind.WRITE_SCENES)
+
+    assert len(claude_code.calls) == 1, "asked once, then skipped for the rest of the job"
+    assert all(
+        s.visual_writer == "anthropic:claude-opus-5-5" for s in await scenes(sessionmaker, voiced)
+    )
+    assert job.cost_usd == pytest.approx(2 * (1000 * 4 + 500 * 20) / 1_000_000)
+
+
+async def test_a_writer_that_is_not_signed_in_is_skipped(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    voiced: Video,
+    claude_code: ScriptedWriter,
+) -> None:
+    claude_code.missing = "Claude Code isn't signed in"
+
+    job = await run(sessionmaker, redis, services, voiced, JobKind.WRITE_SCENES)
+
+    assert claude_code.calls == []
+    assert "Claude Code (claude-opus-5-5) skipped" in [log.title for log in await logs(redis, job)]
+
+
+async def test_check_errors_go_back_once_then_the_scene_keeps_its_title_card(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    voiced: Video,
+    claude_code: ScriptedWriter,
+    api_writer: ScriptedWriter,
+) -> None:
+    claude_code.default = BROKEN
+    api_writer.missing = "ANTHROPIC_API_KEY isn't set"
+
+    job = await run(sessionmaker, redis, services, voiced, JobKind.WRITE_SCENES)
+
+    first, _ = await scenes(sessionmaker, voiced)
+    s01 = [change for sid, change in claude_code.calls if sid == "s01"]
+    assert s01[0] == [] and any("Math.random" in error for error in s01[1])
+    assert len(s01) == 2, "one fix round"
+    assert first.visual_writer == TITLE_CARD and "s01-title" in (first.visual_html or "")
+    scene_logs = [log for log in await logs(redis, job) if log.title.startswith("Scene")]
+    assert all(log.status == Status.NEEDS_YOU for log in scene_logs)
+    assert await stage(sessionmaker, voiced) == Status.NEEDS_YOU, "title cards still render"
+
+
+async def test_writing_again_keeps_current_scenes(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    written: Video,
+    claude_code: ScriptedWriter,
     db: psycopg.Connection,
 ) -> None:
-    plan_every_scene(db, voiced)
+    edited = "It saves its state in Postgres, then it waits."
     db.execute(
-        "UPDATE scenes SET narration_hash = 'edited' WHERE video_id = %s AND position = 2",
-        (voiced.id,),
+        "UPDATE scenes SET narration = %s, narration_hash = %s "
+        "WHERE video_id = %s AND position = 2",
+        (edited, hashlib.sha256(edited.encode()).hexdigest(), written.id),
     )
-    models.replies.append(POINTS)
+    # The edit makes scene 2's clip stale too: the voiceover runs again first.
+    await run(sessionmaker, redis, services, written, JobKind.VOICEOVER)
 
-    job = await run(sessionmaker, redis, services, voiced, JobKind.PLAN_VISUALS)
+    await run(sessionmaker, redis, services, written, JobKind.WRITE_SCENES)
 
-    logs = [e for r in await events.history(redis, job.id) if isinstance(e := r.event, LogEvent)]
-    assert len(models.calls) == 1
-    assert [(log.title, log.detail) for log in logs] == [
-        ("Scene 1 · Scene 1", "Unchanged, kept"),
-        ("Scene 2 · Scene 2", "Key points"),
-    ]
+    assert [sid for sid, _ in claude_code.calls] == ["s02"]
+
+
+async def test_a_rewrite_changes_the_scene_as_its_note_asks(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    written: Video,
+    claude_code: ScriptedWriter,
+) -> None:
+    first, _ = await scenes(sessionmaker, written)
+    async with sessionmaker() as session:
+        scene = await session.get(Scene, first.id)
+        assert scene is not None
+        scene.visual_note = "Make the code bigger."
+        await session.commit()
+        await start_job(
+            session,
+            redis,
+            JobKind.WRITE_SCENES,
+            1.0,
+            written.topic_id,
+            params={"rewrite": [str(first.id)]},
+            video_id=written.id,
+        )
+
+    job = await run(sessionmaker, redis, services, written, JobKind.WRITE_SCENES)
+
+    assert claude_code.calls == [("s01", ["The creator asks: Make the code bigger."])]
+    assert job.params == {"rewrite": []}, "a resumed job won't rewrite it again"
 
 
 async def test_a_render_that_passes_its_checks_is_stored(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
-    voiced: Video,
+    written: Video,
     models: ScriptedModels,
     store: MemoryStore,
-    db: psycopg.Connection,
 ) -> None:
-    plan_every_scene(db, voiced)
+    job = await run(sessionmaker, redis, services, written, JobKind.RENDER)
 
-    job = await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
-
-    (render,) = await renders(sessionmaker, voiced)
+    (render,) = await renders(sessionmaker, written)
     assert job.status == Status.DONE and job.progress == 1
     assert (render.status, render.attempt, render.stop_reason) == (
         Status.DONE,
@@ -266,25 +382,25 @@ async def test_a_render_that_passes_its_checks_is_stored(
     assert render.object_key == f"renders/{render.composition_hash}.mp4"
     assert store.objects[render.object_key][1] == "video/mp4"
     assert titles(render) == ["Voice synced", "Try 1 rendering", "Try 1 passed"]
-    assert await stage(sessionmaker, voiced) == Status.DONE
+    assert await stage(sessionmaker, written) == Status.DONE
     assert models.unloaded >= 1, "the LLM is unloaded before media work"
 
 
-async def test_a_scene_whose_text_does_not_fit_is_shrunk_and_tried_again(
+async def test_a_scene_that_fails_the_check_goes_back_to_its_writer(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
-    voiced: Video,
+    written: Video,
     renderer: FakeRenderer,
-    db: psycopg.Connection,
+    claude_code: ScriptedWriter,
 ) -> None:
-    plan_every_scene(db, voiced)
     renderer.reports = [error_in("s02")]
+    claude_code.replies = [SCENE.replace("approve", "accept")]
 
-    job = await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
+    job = await run(sessionmaker, redis, services, written, JobKind.RENDER)
 
-    (render,) = await renders(sessionmaker, voiced)
-    first, second = [scene.visual_plan or {} for scene in await scenes(sessionmaker, voiced)]
+    (render,) = await renders(sessionmaker, written)
+    _, second = await scenes(sessionmaker, written)
     attempts = [
         e.attempt
         for r in await events.history(redis, job.id)
@@ -296,65 +412,60 @@ async def test_a_scene_whose_text_does_not_fit_is_shrunk_and_tried_again(
         2,
         [1, 2],
     )
-    assert (first["text_scale"], second["text_scale"]) == (1.0, 0.85)
+    assert claude_code.calls == [("s02", ["text_overflow: Text escapes its box"])]
+    assert "accept" in (second.visual_html or "")
     assert titles(render)[1] == "Try 1 failed the check"
-    assert await stage(sessionmaker, voiced) == Status.DONE, "the fix is part of the plan now"
+    assert await stage(sessionmaker, written) == Status.DONE, "the fix is the scene now"
 
 
 async def test_the_critic_stops_on_an_error_it_cannot_fix(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
-    voiced: Video,
+    written: Video,
     renderer: FakeRenderer,
-    db: psycopg.Connection,
 ) -> None:
-    plan_every_scene(db, voiced)
     renderer.reports = [error_in(None)]
 
-    job = await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
+    job = await run(sessionmaker, redis, services, written, JobKind.RENDER)
 
-    (render,) = await renders(sessionmaker, voiced)
+    (render,) = await renders(sessionmaker, written)
     assert (job.status, render.status, renderer.renders) == (Status.FAILED, Status.FAILED, 0)
     assert "can't fix" in (render.stop_reason or "") and job.error == render.stop_reason
-    assert await stage(sessionmaker, voiced) == Status.FAILED
+    assert await stage(sessionmaker, written) == Status.FAILED
 
 
 async def test_the_critic_stops_after_three_tries(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
-    voiced: Video,
+    written: Video,
     renderer: FakeRenderer,
-    db: psycopg.Connection,
+    claude_code: ScriptedWriter,
 ) -> None:
-    plan_every_scene(db, voiced)
     renderer.reports = [error_in("s01")] * 3
 
-    await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
+    await run(sessionmaker, redis, services, written, JobKind.RENDER)
 
-    (render,) = await renders(sessionmaker, voiced)
-    first = (await scenes(sessionmaker, voiced))[0].visual_plan or {}
+    (render,) = await renders(sessionmaker, written)
     assert (render.status, render.attempt, renderer.renders) == (Status.FAILED, 3, 0)
     assert (render.stop_reason or "").startswith("Stopped after 3 tries: text_overflow")
-    assert first["text_scale"] == 0.72  # shrunk twice; no fix after the last try
+    assert len(claude_code.calls) == 2  # fixed twice; no fix after the last try
 
 
 async def test_a_video_that_fails_its_file_checks_is_not_stored(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
-    voiced: Video,
+    written: Video,
     renderer: FakeRenderer,
     store: MemoryStore,
-    db: psycopg.Connection,
 ) -> None:
-    plan_every_scene(db, voiced)
     renderer.silent = True
 
-    job = await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
+    job = await run(sessionmaker, redis, services, written, JobKind.RENDER)
 
-    (render,) = await renders(sessionmaker, voiced)
+    (render,) = await renders(sessionmaker, written)
     assert (job.status, render.status, render.object_key) == (Status.FAILED, Status.FAILED, None)
     assert "Voice missing" in titles(render)
     assert not [key for key in store.objects if key.startswith("renders/")]
@@ -364,16 +475,13 @@ async def test_the_same_composition_is_reused_not_rendered_again(
     sessionmaker: async_sessionmaker[AsyncSession],
     redis: Redis,
     services: Services,
-    voiced: Video,
+    written: Video,
     renderer: FakeRenderer,
-    db: psycopg.Connection,
 ) -> None:
-    plan_every_scene(db, voiced)
+    await run(sessionmaker, redis, services, written, JobKind.RENDER)
+    await run(sessionmaker, redis, services, written, JobKind.RENDER)
 
-    await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
-    await run(sessionmaker, redis, services, voiced, JobKind.RENDER)
-
-    first, second = await renders(sessionmaker, voiced)
+    first, second = await renders(sessionmaker, written)
     assert renderer.renders == 1
     assert (second.status, second.stop_reason, second.object_key) == (
         Status.DONE,

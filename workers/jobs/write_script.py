@@ -115,7 +115,7 @@ async def _run(ctx: JobContext, graph: ScriptGraph, config: RunnableConfig, inpu
             continue  # finished before a pause: already charged
         for node, update in updates.items():
             if node in NODE_PROGRESS:  # not "__interrupt__"
-                usage = Usage.total((update or {}).get("usage", []))
+                usage = Usage.by_model((update or {}).get("usage", []))
                 await ctx.checkpoint(node, NODE_PROGRESS[node], usage)
 
 

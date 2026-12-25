@@ -1,18 +1,20 @@
 """Rendering a video (render/, docs/pipeline.md §7), with the render critic loop.
 
-Each try: write the HyperFrames project, run its check, render, then check the file. A check
-error in a scene's layout is fixed by shrinking that scene's text (saved in its plan, so the fix
-stays) and the try repeats; anything else stops the loop. At most 3 tries, and the reason the
-loop stopped is recorded. A composition rendered before is reused, not rendered again.
+Each try: write the HyperFrames project, run its check, render, then check the file. Check errors
+in a scene's file go back to the scene's writer, with the errors, and the scene as it comes back
+is saved (so the fix stays); then the try repeats. Errors outside the scenes stop the loop. At
+most 3 tries, and the reason the loop stopped is recorded. A composition rendered before is
+reused, not rendered again.
 """
 
 import asyncio
 import shutil
+from contextlib import suppress
 from pathlib import Path
 
 from sqlalchemy import select
 
-from api.db.models import Render, Scene, Video
+from api.db.models import Render, Scene, Topic, Video
 from api.render import (
     MAX_TRIES,
     blockers,
@@ -21,19 +23,23 @@ from api.render import (
     output_settings,
     render_scenes,
     render_settings,
-    scene_plan,
-    source_titles,
 )
 from api.schemas.jobs import LogEvent, RenderAttemptEvent
 from api.status import Status
 from api.voiceover import latest_clips, video_scenes, voice_settings
 from render.checks import check_video
 from render.composition import Composition, scene_id
-from render.renderer import CheckReport, OutputSettings, Renderer
+from render.renderer import CheckReport, OutputSettings, Renderer, RenderError
+from workers.budget import Usage
 from workers.context import Cancelled, JobContext
+from workers.jobs.scene_writing import (
+    cleanup,
+    save_stills,
+    scene_job,
+    write_scene,
+    writer_label,
+)
 
-SHRINK = 0.85  # each fix makes a scene's text this much smaller
-SMALLEST = 0.55
 POLL_SECONDS = 3  # how often a running render looks for a cancel
 
 
@@ -115,7 +121,7 @@ async def _critic_loop(
         if not report.ok:
             if attempt == MAX_TRIES:
                 await _stop(ctx, render, f"Stopped after {MAX_TRIES} tries: {_found(report)}")
-            await _shrink(ctx, render, scenes, report, attempt)
+            await _fix(ctx, video, scenes, render, report, attempt)
             composition, render.composition_hash = await _compose(ctx, video, scenes)
             continue
         await _note(ctx, render, Status.RUNNING, f"Try {attempt} rendering", _warnings(report))
@@ -129,7 +135,7 @@ async def _critic_loop(
 async def _compose(ctx: JobContext, video: Video, scenes: list[Scene]) -> tuple[Composition, str]:
     clips = await latest_clips(ctx.session, scenes)
     voice = voice_settings(video)
-    ready = render_scenes(scenes, clips, voice, await source_titles(ctx.session, scenes))
+    ready = render_scenes(scenes, clips, voice)
     if ready is None:
         raise ValueError(blockers(scenes, clips, voice)[0])
     composition = composition_of(ready, voice)
@@ -147,28 +153,49 @@ async def _download(ctx: JobContext, composition: Composition, folder: Path) -> 
     return files
 
 
-async def _shrink(
-    ctx: JobContext, render: Render, scenes: list[Scene], report: CheckReport, attempt: int
+async def _fix(
+    ctx: JobContext,
+    video: Video,
+    scenes: list[Scene],
+    render: Render,
+    report: CheckReport,
+    attempt: int,
 ) -> None:
-    """Make the text smaller in the scenes the check's errors name; stop if that can't fix them."""
-    ids = {scene_id(number): scene for number, scene in enumerate(scenes, start=1)}
-    named = {error.scene for error in report.errors if error.scene in ids}
+    """Send each scene's check errors back to its writer; stop if they aren't in a scene."""
+    numbers = {scene_id(number): number for number in range(1, len(scenes) + 1)}
+    named = sorted({error.scene for error in report.errors if error.scene in numbers})
     found = _found(report)
-    fixed = []
-    for sid in sorted(named):
-        scene = ids[sid]
-        plan = scene_plan(scene)
-        if plan is None or plan.text_scale <= SMALLEST:
-            continue
-        scale = max(round(plan.text_scale * SHRINK, 2), SMALLEST)
-        scene.visual_plan = plan.model_copy(update={"text_scale": scale}).model_dump(mode="json")
-        fixed.append(str(scene.position))
-    unnamed = any(error.scene not in ids for error in report.errors)
-    if not fixed or len(fixed) < len(named) or unnamed:
+    if not named or any(error.scene not in numbers for error in report.errors):
         await _stop(
             ctx, render, f"Try {attempt}: the check found errors the critic can't fix. {found}"
         )
-    detail = f"{found}. Text made smaller in scene {', '.join(fixed)}."
+    if not ctx.services.scene_writers:
+        await _stop(ctx, render, f"Try {attempt}: no scene writer to fix it. {found}")
+    topic = await ctx.session.get(Topic, video.topic_id)
+    clips = await latest_clips(ctx.session, scenes)
+    gap = voice_settings(video).scene_gap_ms / 1000
+    unavailable: dict[str, str] = {}
+    fixed = []
+    for sid in named:
+        number = numbers[sid]
+        scene = scenes[number - 1]
+        errors = [f"{error.code}: {error.message}" for error in report.errors if error.scene == sid]
+        job = scene_job(topic, video, scenes, number, clips[scene.id], gap, errors)
+        folder = ctx.services.work_dir / "scenes" / str(video.id) / f"fix-{sid}"
+        try:
+            clip_file = folder / "clip.wav"
+            folder.mkdir(parents=True, exist_ok=True)
+            await ctx.services.media.get(clips[scene.id].object_key or "", clip_file)
+            written = await write_scene(ctx.services, job, folder, clip_file, unavailable)
+            with suppress(RenderError):  # the fix stands; the Render tab shows no stills for it
+                await save_stills(ctx.services, job, written, folder, clip_file)
+        finally:
+            cleanup(folder)
+        scene.visual_html, scene.visual_writer = written.html, written.writer
+        scene.visual_summary = written.summary
+        await ctx.checkpoint(f"try_{attempt}_fixed_{sid}", 0.2, Usage.by_model(written.usages))
+        fixed.append(f"scene {number} by {writer_label(written.writer)}")
+    detail = f"{found}. Rewritten: {', '.join(fixed)}."
     await _note(ctx, render, Status.NEEDS_YOU, f"Try {attempt} failed the check", detail)
 
 
