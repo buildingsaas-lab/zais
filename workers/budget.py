@@ -17,6 +17,10 @@ class Price:
 PRICES: dict[str, Price] = {
     # Keys are the `provider:model` names from config (MODEL_ANALYZE, ...).
     "ollama:qwen3:8b": Price(input=0, output=0),  # local
+    # Claude, list prices; output includes thinking tokens.
+    "anthropic:claude-opus-5-5": Price(input=4.00, output=20.00),
+    "anthropic:claude-sonnet-5-5": Price(input=2.00, output=10.00),
+    "anthropic:claude-haiku-5-5": Price(input=0.10, output=0.50),  # prompts up to 100K tokens
     # Used by the dummy jobs until real nodes land, priced like a mid-size cloud model.
     "demo-cloud": Price(input=3.00, output=15.00),
 }

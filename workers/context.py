@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from redis.asyncio import Redis
@@ -14,6 +15,7 @@ from api.jobs import start_job
 from api.schemas.jobs import JobEvent, ProgressEvent, UsageEvent
 from api.storage import MediaStore
 from graph.llm import Models
+from render.renderer import Renderer
 from research.researcher import Research
 from voice.transcribe import Transcriber
 from voice.tts import TTSProvider
@@ -34,6 +36,9 @@ class Services:
     # Voiceover: a speech engine per provider, and the transcriber that times every clip.
     voices: Mapping[VoiceProvider, TTSProvider]
     transcriber: Transcriber
+    # Render: the backend, and the folder its projects and videos are written in.
+    renderer: Renderer
+    work_dir: Path
 
 
 class Cancelled(Exception):
@@ -76,6 +81,11 @@ class JobContext:
         await start_job(
             self.session, self._redis, kind, budget, topic_id=job.topic_id, video_id=job.video_id
         )
+
+    async def cancel_requested(self) -> bool:
+        """Has someone asked the job to stop? For long steps that can't wait for a checkpoint."""
+        await self.session.refresh(self.job, ["cancel_requested"])
+        return self.job.cancel_requested
 
     async def wait(self, seconds: float) -> None:
         await self._pause(seconds)

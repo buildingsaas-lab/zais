@@ -3,7 +3,9 @@
 import asyncio
 import logging
 import socket
+import tempfile
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import httpx
 from redis.asyncio import Redis
@@ -17,6 +19,7 @@ from api.storage import S3Store
 from graph.checkpointer import open_checkpointer
 from graph.llm import ConfiguredModels
 from graph.tracing import configure_tracing
+from render.hyperframes_backend import HyperFramesRenderer
 from research.fetch import TIMEOUT_SECONDS, web_client
 from research.researcher import LiveResearch
 from research.search import SearxngSearch
@@ -47,10 +50,12 @@ async def main() -> None:
             "fact_check": settings.model_fact_check,
             "plan_episodes": settings.model_plan,
             "write_script": settings.model_script,
+            "plan_visuals": settings.model_visuals,
             "check_coverage": settings.model_fact_check,
         },
         embed=settings.model_embed,
         ollama_url=settings.ollama_url,
+        anthropic_api_key=settings.anthropic_api_key,
     )
     if configure_tracing(settings.langsmith_api_key, settings.langsmith_project):
         log.info("LangSmith tracing on (project %s)", settings.langsmith_project)
@@ -75,6 +80,8 @@ async def main() -> None:
                 media=S3Store.from_settings(settings),
                 voices={VoiceProvider.KOKORO: KokoroTTS()},  # the Qwen clone comes later
                 transcriber=WhisperTranscriber(settings.whisper_model),
+                renderer=HyperFramesRenderer(),
+                work_dir=Path(settings.render_dir or tempfile.gettempdir()) / "zais-renders",
             )
 
             async def process(queued: queue.QueuedJob) -> None:

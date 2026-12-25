@@ -14,7 +14,8 @@ from api.status import Status
 from workers import events
 from workers.context import Cancelled, JobContext, NeedsReview, OverBudget, Pause, Services
 from workers.jobs.analyze_topic import analyze_topic
-from workers.jobs.render_demo import render_demo
+from workers.jobs.plan_visuals import plan_visuals
+from workers.jobs.render import render_video
 from workers.jobs.voiceover import make_voiceover
 from workers.jobs.write_script import write_script
 
@@ -26,7 +27,8 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.ANALYZE_TOPIC: analyze_topic,
     JobKind.WRITE_SCRIPT: write_script,
     JobKind.VOICEOVER: make_voiceover,
-    JobKind.RENDER: render_demo,
+    JobKind.PLAN_VISUALS: plan_visuals,
+    JobKind.RENDER: render_video,
 }
 
 # A job is picked up while queued, or again after a worker stopped mid-run.

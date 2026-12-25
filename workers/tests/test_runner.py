@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -23,7 +24,6 @@ from api.schemas.jobs import (
     DecisionEvent,
     JobEvent,
     LogEvent,
-    RenderAttemptEvent,
     ResearchTotalsEvent,
     StepEvent,
 )
@@ -31,6 +31,7 @@ from api.status import Status
 from graph.checkpointer import open_checkpointer
 from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import SERIES, episode_plan, extracted, research_plan, verdicts
+from render.tests.fakes import FakeRenderer
 from research.store import SourceStore
 from research.tests.fakes import FakeResearch, WordEmbeddings
 from voice.tests.fakes import FakeVoice
@@ -71,7 +72,10 @@ def models() -> ScriptedModels:
 
 @pytest.fixture
 async def services(
-    database_url: str, models: ScriptedModels, sessionmaker: async_sessionmaker[AsyncSession]
+    database_url: str,
+    models: ScriptedModels,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
 ) -> AsyncIterator[Services]:
     store = SourceStore(sessionmaker, WordEmbeddings(EMBEDDING_SIZE))
     async with open_checkpointer(database_url) as checkpointer:
@@ -83,6 +87,8 @@ async def services(
             media=MemoryStore(),
             voices={VoiceProvider.KOKORO: voice},
             transcriber=voice,
+            renderer=FakeRenderer(),
+            work_dir=tmp_path,
         )
 
 
@@ -238,24 +244,3 @@ async def test_a_job_that_is_not_runnable_is_skipped(
     await run(job, sessionmaker, redis, services)
 
     assert len(await sent(redis, job)) == 1  # just "Queued"
-
-
-async def test_render_critic_passes_on_the_second_try(
-    sessionmaker: async_sessionmaker[AsyncSession],
-    redis: Redis,
-    services: Services,
-    models: ScriptedModels,
-) -> None:
-    job = await new_job(sessionmaker, redis, JobKind.RENDER, scene_position=4)
-
-    job = await run(job, sessionmaker, redis, services)
-
-    job_events = await sent(redis, job)
-    attempts = [e for e in job_events if isinstance(e, RenderAttemptEvent)]
-    assert [(a.scene_position, a.attempt, a.max_attempts) for a in attempts] == [
-        (4, 1, 3),
-        (4, 2, 3),
-    ]
-    assert log_titles(job_events)[-1] == "Try 2 passed"
-    assert job.status == Status.DONE
-    assert models.unloaded == 1, "the LLM is unloaded before media work"

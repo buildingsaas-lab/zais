@@ -2,19 +2,30 @@
 
 Runs once the script is approved. A clip is keyed by hash(narration + voice + speed): a scene
 whose clip already has its key is kept, audio made earlier under the key is reused, and only the
-rest is spoken. So "Regenerate changed" is this same job again.
+rest is spoken. So "Regenerate changed" is this same job again. Scenes that need a visual plan
+get one next.
 """
 
 import asyncio
 import logging
+import uuid
 
 from sqlalchemy import select
 
-from api.db.models import Clip, Scene, Video
+from api.db.models import Clip, JobKind, Scene, Video
+from api.jobs import latest_video_job
+from api.render import plan_state
 from api.schemas.jobs import LogEvent
 from api.schemas.voiceover import VoiceSettings
 from api.status import Status
-from api.voiceover import clip_key, latest_clips, script_approved, video_scenes, voice_settings
+from api.voiceover import (
+    clip_key,
+    is_busy,
+    latest_clips,
+    script_approved,
+    video_scenes,
+    voice_settings,
+)
 from voice.timestamps import (
     MIN_HEARD_SHARE,
     check_timings,
@@ -55,6 +66,7 @@ async def make_voiceover(ctx: JobContext) -> None:
         # Free the models' memory for whatever runs next (one local model at a time).
         ctx.services.voices[settings.provider].unload()
         ctx.services.transcriber.unload()
+    await _plan_next(ctx, video.id, scenes)
     if failed:
         raise RuntimeError(f"{failed} of {len(scenes)} clips failed; see the scenes marked failed")
 
@@ -116,6 +128,15 @@ async def _speak(services: Services, narration: str, settings: VoiceSettings, cl
     clip.status = Status.NEEDS_YOU
     clip.error = f"Whisper heard only {share:.0%} of the words: listen to this clip"
     return f"{detail}. {clip.error}"
+
+
+async def _plan_next(ctx: JobContext, video_id: uuid.UUID, scenes: list[Scene]) -> None:
+    """Plan the visuals of scenes that have no plan or an old one, after the voice (one local
+    model at a time: the worker runs jobs one by one)."""
+    if all(plan_state(scene) == "ready" for scene in scenes):
+        return
+    if not is_busy(await latest_video_job(ctx.session, video_id, JobKind.PLAN_VISUALS)):
+        await ctx.start_next(JobKind.PLAN_VISUALS)
 
 
 def _log(number: int, scene: Scene, detail: str, status: Status) -> LogEvent:

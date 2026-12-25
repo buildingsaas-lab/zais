@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -27,6 +28,7 @@ from api.status import Status
 from graph.checkpointer import open_checkpointer
 from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import first_draft
+from render.tests.fakes import FakeRenderer
 from research.tests.fakes import FakeResearch
 from voice.tests.fakes import FakeVoice
 from workers import runner
@@ -56,7 +58,9 @@ def models() -> ScriptedModels:
 
 
 @pytest.fixture
-async def services(database_url: str, models: ScriptedModels) -> AsyncIterator[Services]:
+async def services(
+    database_url: str, models: ScriptedModels, tmp_path: Path
+) -> AsyncIterator[Services]:
     voice = FakeVoice()
     async with open_checkpointer(database_url) as checkpointer:
         yield Services(
@@ -66,6 +70,8 @@ async def services(database_url: str, models: ScriptedModels) -> AsyncIterator[S
             media=MemoryStore(),
             voices={VoiceProvider.KOKORO: voice},
             transcriber=voice,
+            renderer=FakeRenderer(),
+            work_dir=tmp_path,
         )
 
 
