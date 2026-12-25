@@ -118,7 +118,7 @@ class ClaudeCodeWriter:
             "--max-budget-usd",
             f"{self.budget_usd:.2f}",
             "--append-system-prompt",
-            scene_rules(self.theme),
+            scene_rules(self.theme, brief.frame),
         ]
 
 

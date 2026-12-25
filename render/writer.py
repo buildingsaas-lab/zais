@@ -14,6 +14,7 @@ from typing import Protocol
 
 from graph.prompts import load_prompt
 from graph.schemas import TokenUsage
+from render.frame import LANDSCAPE, Frame
 from render.theme import Theme
 from voice.timestamps import WordTiming
 
@@ -57,6 +58,7 @@ class SceneBrief:
     duration: float
     note: str = ""  # the creator's direction for this scene
     run_name: str = "write_scene"  # the trace's name: {topic_id}/{video_id}/write_scene
+    frame: Frame = LANDSCAPE  # a short's scenes are 9:16
 
 
 @dataclass(frozen=True)
@@ -141,9 +143,14 @@ def _without_comments(html: str) -> str:
     return re.sub(r"<!--.*?-->|/\*.*?\*/", "", html, flags=re.S)
 
 
-def scene_rules(theme: Theme) -> str:
-    """The system prompt every scene shares, so the API can cache it across a video's scenes."""
-    return load_prompt("write_scene", 1).render(brand=theme.described())
+def scene_rules(theme: Theme, frame: Frame = LANDSCAPE) -> str:
+    """The system prompt every scene of a video shares, so the API can cache it across them."""
+    return load_prompt("write_scene", 2).render(
+        brand=theme.described(),
+        frame=frame.described(),
+        width=str(frame.width),
+        height=str(frame.height),
+    )
 
 
 def brief_text(brief: SceneBrief) -> str:

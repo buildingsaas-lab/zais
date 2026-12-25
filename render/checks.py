@@ -12,7 +12,6 @@ LENGTH_TOLERANCE = 0.2  # seconds
 BLACK = "blackdetect=d=0.5:pix_th=0.08"  # true black, not the theme's charcoal
 SILENCE = "silencedetect=n=-50dB:d=3"  # longer than any gap between scenes
 FRAME_0_RANGE = 24  # luma spread below this means frame 0 is one flat colour
-SIZES = {"1080p": (1920, 1080), "4k": (3840, 2160)}
 
 
 @dataclass(frozen=True)
@@ -21,8 +20,10 @@ class Problem:
     detail: str
 
 
-async def check_video(path: Path, duration: float, resolution: str, fps: int) -> list[Problem]:
-    problems = await _streams(path, duration, resolution, fps)
+async def check_video(
+    path: Path, duration: float, size: tuple[int, int], fps: int
+) -> list[Problem]:
+    problems = await _streams(path, duration, size, fps)
     if problems:
         return problems  # the rest only makes sense on a file with both streams
     log = await _ffmpeg(path, "-af", SILENCE, "-vf", BLACK)
@@ -46,7 +47,7 @@ async def check_video(path: Path, duration: float, resolution: str, fps: int) ->
     return problems
 
 
-async def _streams(path: Path, duration: float, resolution: str, fps: int) -> list[Problem]:
+async def _streams(path: Path, duration: float, size: tuple[int, int], fps: int) -> list[Problem]:
     out = await _run(
         "ffprobe",
         "-v",
@@ -67,12 +68,9 @@ async def _streams(path: Path, duration: float, resolution: str, fps: int) -> li
     if abs(length - duration) > LENGTH_TOLERANCE:
         problems.append(Problem("Wrong length", f"{length:.2f} s, expected {duration:.2f} s."))
     video = streams["video"]
-    if (video.get("width"), video.get("height")) != SIZES[resolution]:
-        problems.append(
-            Problem(
-                "Wrong size", f"{video.get('width')}×{video.get('height')}, expected {resolution}."
-            )
-        )
+    if (video.get("width"), video.get("height")) != size:
+        found, expected = f"{video.get('width')}×{video.get('height')}", f"{size[0]}×{size[1]}"
+        problems.append(Problem("Wrong size", f"{found}, expected {expected}."))
     rate = video.get("avg_frame_rate", "0/1")
     numerator, _, denominator = rate.partition("/")
     if denominator and abs(int(numerator) / int(denominator) - fps) > 0.5:

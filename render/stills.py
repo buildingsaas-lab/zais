@@ -6,7 +6,7 @@ from pathlib import Path
 from render.renderer import Renderer, RenderError
 from render.writer import STILLS_AT, moments
 
-WIDTH = 640
+LONGEST = 640  # px on the longer side: 640 wide for 16:9, 640 tall for 9:16
 
 
 async def scene_stills(
@@ -25,7 +25,8 @@ async def scene_stills(
 async def _shrink(frame: Path, still: Path) -> None:
     process = await asyncio.create_subprocess_exec(
         "ffmpeg", "-y", "-v", "error", "-i", str(frame),
-        "-vf", f"scale={WIDTH}:-2", "-q:v", "4", str(still),
+        "-vf", f"scale='if(gt(iw,ih),{LONGEST},-2)':'if(gt(iw,ih),-2,{LONGEST})'",
+        "-q:v", "4", str(still),
         stderr=asyncio.subprocess.PIPE,
     )  # fmt: skip
     _, err = await process.communicate()

@@ -7,8 +7,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Protocol
 
+from render.frame import Orientation
+
 Quality = Literal["draft", "standard", "high"]
 Resolution = Literal["1080p", "4k"]
+SIZES = {"1080p": (1920, 1080), "4k": (3840, 2160)}  # landscape; portrait swaps them
 
 
 @dataclass(frozen=True)
@@ -16,6 +19,13 @@ class OutputSettings:
     quality: Quality = "standard"
     fps: Literal[30, 60] = 30
     resolution: Resolution = "1080p"
+    orientation: Orientation = "landscape"  # a short renders portrait (9:16)
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """Width and height of the rendered file."""
+        width, height = SIZES[self.resolution]
+        return (width, height) if self.orientation == "landscape" else (height, width)
 
 
 @dataclass(frozen=True)

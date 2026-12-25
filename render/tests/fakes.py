@@ -5,7 +5,6 @@ import asyncio
 import re
 from pathlib import Path
 
-from render.checks import SIZES
 from render.renderer import CheckReport, OutputSettings
 
 
@@ -58,7 +57,7 @@ async def make_video(
     path: Path, duration: float, settings: OutputSettings, silent: bool = False
 ) -> None:
     """A test pattern with a tone: passes every file check unless `silent`."""
-    width, height = SIZES[settings.resolution]
+    width, height = settings.size
     tone = "anullsrc=r=48000:cl=mono" if silent else "sine=frequency=440:sample_rate=48000"
     process = await asyncio.create_subprocess_exec(
         "ffmpeg", "-y", "-v", "error",

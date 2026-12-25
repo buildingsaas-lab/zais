@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 
+from render.frame import LANDSCAPE, Frame
 from render.renderer import OutputSettings
 from render.template import fill, script_json
 from render.theme import Theme
@@ -22,7 +23,6 @@ from voice.timestamps import WordTiming
 
 VENDOR = Path(__file__).parent / "vendor"
 WIPE = 0.9  # seconds a section wipe lasts, centred on the cut
-GRID = (16, 9)  # wipe cells across and down, 120 px each
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,8 @@ class Composition:
 def render_key(composition: Composition, output: OutputSettings, renderer: str) -> str:
     """The render cache key: the composition, how it is encoded, and by which backend."""
     settings = f"{output.quality}/{output.fps}/{output.resolution}"
+    if output.orientation != "landscape":  # landscape keys stay as they were
+        settings += f"/{output.orientation}"
     return hashlib.sha256(f"{composition.digest()}\n{settings}\n{renderer}".encode()).hexdigest()
 
 
@@ -80,14 +82,18 @@ def scene_id(number: int) -> str:
     return f"s{number:02d}"
 
 
-def compose(scenes: list[VideoScene], theme: Theme, gap: float) -> Composition:
+def compose(
+    scenes: list[VideoScene], theme: Theme, gap: float, frame: Frame = LANDSCAPE
+) -> Composition:
     """The whole video: scenes end to end, a wipe at each change of section."""
     placements, duration = place_scenes([scene.clip_duration for scene in scenes], gap)
     numbered = list(enumerate(zip(scenes, placements, strict=True), start=1))
-    return _project(numbered, duration, theme, wipes=True)
+    return _project(numbered, duration, theme, frame, wipes=True)
 
 
-def compose_scene(scenes: list[VideoScene], number: int, theme: Theme, gap: float) -> Composition:
+def compose_scene(
+    scenes: list[VideoScene], number: int, theme: Theme, gap: float, frame: Frame = LANDSCAPE
+) -> Composition:
     """One scene on its own, as its writer works on it: the scene from 0 s, with its voice and
     captions where they fall in the video. Scene 1 keeps its lead-in; times are scene time."""
     placements, _ = place_scenes([scene.clip_duration for scene in scenes], gap)
@@ -95,7 +101,8 @@ def compose_scene(scenes: list[VideoScene], number: int, theme: Theme, gap: floa
     local = ScenePlacement(
         start=0.0, voice_start=place.voice_start - place.start, length=place.length
     )
-    return _project([(number, (scenes[number - 1], local))], place.length, theme, wipes=False)
+    scene = (number, (scenes[number - 1], local))
+    return _project([scene], place.length, theme, frame, wipes=False)
 
 
 def scene_placement(scenes: list[VideoScene], number: int, gap: float) -> ScenePlacement:
@@ -107,6 +114,7 @@ def _project(
     numbered: list[tuple[int, tuple[VideoScene, ScenePlacement]]],
     duration: float,
     theme: Theme,
+    frame: Frame,
     wipes: bool,
 ) -> Composition:
     files: dict[str, str] = {"hyperframes.json": json.dumps({"paths": {"assets": "assets"}})}
@@ -120,7 +128,7 @@ def _project(
     for number, (scene, place) in numbered:
         sid = scene_id(number)
         files[f"compositions/{sid}.html"] = with_length(scene.html, sid, place.length)
-        hosts.append(_host(sid, place.start, place.length, track=1))
+        hosts.append(_host(sid, place.start, place.length, 1, frame))
         media[f"assets/voice/{sid}.wav"] = scene.audio_key
         voice.append(
             f'      <audio id="voice-{sid}" class="clip" src="assets/voice/{sid}.wav"'
@@ -133,13 +141,16 @@ def _project(
         ]
         if wipes and previous is not None and scene.section != previous.section:
             wid = f"w{number:02d}"
-            files[f"compositions/{wid}.html"] = wipe_file(wid, seed=number)
-            wipe_hosts.append(_host(wid, max(place.start - WIPE / 2, 0), WIPE, track=2))
+            files[f"compositions/{wid}.html"] = wipe_file(wid, number, frame)
+            wipe_hosts.append(_host(wid, max(place.start - WIPE / 2, 0), WIPE, 2, frame))
         previous = scene
-    files["compositions/captions.html"] = captions_file(captions, duration, theme)
+    files["compositions/captions.html"] = captions_file(captions, duration, theme, frame)
     files["index.html"] = fill(
         "index.html",
+        width=str(frame.width),
+        height=str(frame.height),
         theme=theme.css_variables(),
+        frame=frame.css_variables(),
         duration=f"{duration:.3f}",
         scenes="\n".join(hosts),
         wipes="\n".join(wipe_hosts),
@@ -162,16 +173,19 @@ def replace_times(word: WordTiming, offset: float) -> WordTiming:
     return word.model_copy(update={"start": word.start + offset, "end": word.end + offset})
 
 
-def _host(cid: str, start: float, length: float, track: int) -> str:
+def _host(cid: str, start: float, length: float, track: int, frame: Frame) -> str:
     return (
         f'      <div id="{cid}" data-composition-id="{cid}"'
         f' data-composition-src="compositions/{cid}.html"'
         f' data-start="{start:.3f}" data-duration="{length:.3f}" data-track-index="{track}"'
-        f' data-track-kind="graphics" data-width="1920" data-height="1080"></div>'
+        f' data-track-kind="graphics" data-width="{frame.width}" data-height="{frame.height}">'
+        "</div>"
     )
 
 
-def captions_file(words: list[CaptionWord], duration: float, theme: Theme) -> str:
+def captions_file(
+    words: list[CaptionWord], duration: float, theme: Theme, frame: Frame = LANDSCAPE
+) -> str:
     groups = caption_groups(words)
     markup = []
     for g, group in enumerate(groups):
@@ -197,14 +211,16 @@ def captions_file(words: list[CaptionWord], duration: float, theme: Theme) -> st
     }
     return fill(
         "captions.html",
+        width=str(frame.width),
+        height=str(frame.height),
         duration=f"{duration:.3f}",
         markup="\n".join(markup),
         beats=script_json(data),
     )
 
 
-def wipe_file(wid: str, seed: int) -> str:
-    across, down = GRID
+def wipe_file(wid: str, seed: int, frame: Frame = LANDSCAPE) -> str:
+    across, down = frame.grid
     cells, delays = [], []
     for row in range(down):
         for column in range(across):
@@ -216,6 +232,8 @@ def wipe_file(wid: str, seed: int) -> str:
     return fill(
         "wipe.html",
         id=wid,
+        width=str(frame.width),
+        height=str(frame.height),
         duration=f"{WIPE:.3f}",
         markup="\n".join(cells),
         beats=script_json({"cut": WIPE / 2, "delays": delays}),

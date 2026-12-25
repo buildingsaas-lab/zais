@@ -1,11 +1,13 @@
 <template>
   <!-- Title card: the headline decodes letter by letter (registry: matrix-decode).
-       Expects: id, duration, markup, beats. -->
+       Expects: id, width, height, duration, markup, beats; the frame's --title-* variables
+       place it. -->
   <style>
     #root { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
     #{{id}}-wrap { position: absolute; inset: 0; }
     #{{id}}-center {
-      position: absolute; left: 160px; right: 160px; top: 0; bottom: 140px;
+      position: absolute; left: var(--title-side); right: var(--title-side);
+      top: var(--title-top); bottom: var(--title-bottom);
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
     }
     #{{id}}-barcode {
@@ -19,14 +21,14 @@
       text-transform: uppercase; color: var(--muted); text-align: center;
     }
     #{{id}}-title {
-      font-weight: 900; font-size: 116px; line-height: 1.05;
-      letter-spacing: -0.03em; text-align: center; max-width: 1600px;
+      font-weight: 900; font-size: var(--title-size); line-height: 1.05;
+      letter-spacing: -0.03em; text-align: center; max-width: var(--title-max);
     }
     #{{id}}-title .word { display: inline-block; white-space: nowrap; position: relative; }
     #{{id}}-title .ch { display: inline-block; position: relative; }
     #{{id}}-title .glyph { position: absolute; left: 0; top: 0; opacity: 0; color: var(--accent); }
   </style>
-  <div id="root" data-composition-id="{{id}}" data-width="1920" data-height="1080">
+  <div id="root" data-composition-id="{{id}}" data-width="{{width}}" data-height="{{height}}">
     <div id="{{id}}-wrap" class="clip" data-start="0" data-duration="{{duration}}">
 {{markup}}
     </div>

@@ -3,13 +3,16 @@ for its writer, and keeps it when no writer could write it (docs/pipeline.md §6
 
 from html import escape
 
+from render.frame import LANDSCAPE, Frame
 from render.template import fill, script_json
 
 SCRAMBLE = "#%&*+=<>/?!01"
 WRITER = "title_card"  # what a scene's writer is recorded as when it shows the title card
 
 
-def title_card(sid: str, section: str, headline: str, duration: float, first: bool) -> str:
+def title_card(
+    sid: str, section: str, headline: str, duration: float, first: bool, frame: Frame = LANDSCAPE
+) -> str:
     """The scene file. `first`: frame 0 of the video, shown finished with no entrance."""
     words = []
     for number, word in enumerate(headline.split()):
@@ -25,6 +28,8 @@ def title_card(sid: str, section: str, headline: str, duration: float, first: bo
     return fill(
         "title.html",
         id=sid,
+        width=str(frame.width),
+        height=str(frame.height),
         duration=f"{duration:.3f}",
         markup=markup,
         beats=script_json({"instant": first}),

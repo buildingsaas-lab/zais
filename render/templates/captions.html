@@ -1,16 +1,18 @@
 <template>
   <!-- Captions: 3 to 5 words at a time, the spoken word on an accent block (registry:
-       caption-highlight). One group on screen at a time. Expects: duration, markup, beats. -->
+       caption-highlight). One group on screen at a time. Expects: width, height, duration,
+       markup, beats; the frame's --captions-* variables place them. -->
   <style>
     #root { position: absolute; inset: 0; pointer-events: none; }
     #captions-wrap .group {
-      position: absolute; left: 0; right: 0; bottom: 70px; padding: 0 200px;
+      position: absolute; left: var(--captions-left); right: var(--captions-right);
+      bottom: var(--captions-bottom);
       display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px;
       opacity: 0; visibility: hidden; overflow: visible;
     }
     #captions-wrap .word {
       position: relative; display: inline-block; padding: 4px 12px 8px;
-      font-weight: 700; font-size: 50px; line-height: 1.1; color: var(--text);
+      font-weight: 700; font-size: var(--caption-size); line-height: 1.1; color: var(--text);
       text-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
     }
     #captions-wrap .word .block {
@@ -19,7 +21,7 @@
     }
     #captions-wrap .word .text { position: relative; z-index: 1; }
   </style>
-  <div id="root" data-composition-id="captions" data-width="1920" data-height="1080">
+  <div id="root" data-composition-id="captions" data-width="{{width}}" data-height="{{height}}">
     <div id="captions-wrap" class="clip" data-start="0" data-duration="{{duration}}">
 {{markup}}
     </div>

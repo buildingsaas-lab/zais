@@ -52,7 +52,7 @@ class ModelSceneWriter:
         started = time.perf_counter()
         try:
             reply = await self.model.ainvoke(
-                [SystemMessage(scene_rules(self.theme)), HumanMessage(ask)],
+                [SystemMessage(scene_rules(self.theme, brief.frame)), HumanMessage(ask)],
                 config={"run_name": brief.run_name},
             )
         except Exception as error:  # the provider's own errors: network, overload, auth

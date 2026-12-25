@@ -7,11 +7,14 @@ from pathlib import Path
 import pytest
 
 from render.composition import compose, compose_scene, render_key, with_length
+from render.frame import PORTRAIT
+from render.hyperframes_backend import PRESETS
 from render.renderer import OutputSettings
 from render.template import fill, script_json
 from render.tests.samples import video_scene, written_scene
 from render.theme import BUILDING_SAAS
 from render.timing import LEAD_IN, place_scenes
+from render.writer import scene_rules
 
 
 def test_each_scene_file_is_what_its_writer_wrote() -> None:
@@ -122,3 +125,38 @@ def test_every_template_slot_must_be_filled() -> None:
 
 def test_json_in_a_script_tag_cannot_close_it() -> None:
     assert "</script>" not in script_json({"code": "</script><b>"})
+
+
+def test_a_short_is_composed_in_the_9_16_frame() -> None:
+    scenes = [
+        video_scene("s01", section="Short", frame=PORTRAIT),
+        video_scene("s02", section="End", audio_key="clips/b.wav", frame=PORTRAIT),
+    ]
+
+    composition = compose(scenes, BUILDING_SAAS, gap=0.4, frame=PORTRAIT)
+
+    index = composition.files["index.html"]
+    assert 'data-width="1080" data-height="1920"' in index and "--edge: 72px;" in index
+    assert 'data-width="1080" data-height="1920"' in composition.files["compositions/captions.html"]
+    wipe = composition.files["compositions/w02.html"]
+    assert wipe.count('class="cell') == 9 * 16  # the wipe covers the tall frame
+    assert 'data-width="1080"' in composition.files["compositions/s01.html"]  # its title card
+
+
+def test_a_short_renders_portrait_and_a_long_video_keeps_its_cache_key() -> None:
+    composition = compose([video_scene("s01")], BUILDING_SAAS, gap=0.4)
+    portrait = OutputSettings(orientation="portrait")
+
+    assert portrait.size == (1080, 1920) and OutputSettings(resolution="4k").size == (3840, 2160)
+    assert render_key(composition, OutputSettings(), "hf") != render_key(
+        composition, portrait, "hf"
+    )
+    assert PRESETS["1080p", "portrait"] == "portrait"
+
+
+def test_the_scene_writer_is_told_the_frame_it_draws_in() -> None:
+    rules = scene_rules(BUILDING_SAAS, PORTRAIT)
+
+    assert "1080×1920 (9:16)" in rules and 'data-width="1080" data-height="1920"' in rules
+    assert "watched on a phone" in rules
+    assert "1920×1080 (16:9)" in scene_rules(BUILDING_SAAS)

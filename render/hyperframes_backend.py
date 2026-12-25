@@ -13,7 +13,13 @@ from render.renderer import CheckReport, Finding, OutputSettings, RenderError
 
 VERSION = "0.10.68"
 QUALITY = {"draft": "draft", "standard": "looks", "high": "delivery"}
-RESOLUTION = {"1080p": "landscape", "4k": "landscape-4k"}
+# The CLI's presets, by resolution and orientation.
+PRESETS = {
+    ("1080p", "landscape"): "landscape",
+    ("4k", "landscape"): "landscape-4k",
+    ("1080p", "portrait"): "portrait",
+    ("4k", "portrait"): "portrait-4k",
+}
 QUIET = {"HYPERFRAMES_NO_TELEMETRY": "1", "DO_NOT_TRACK": "1", "HYPERFRAMES_NO_UPDATE_CHECK": "1"}
 # The check's report sections that hold findings.
 SECTIONS = ("lint", "runtime", "layout", "contrast", "craft", "audio", "motion")
@@ -46,7 +52,7 @@ class HyperFramesRenderer:
             "--fps",
             str(settings.fps),
             "--resolution",
-            RESOLUTION[settings.resolution],
+            PRESETS[settings.resolution, settings.orientation],
             "--output",
             str(output.resolve()),  # the CLI runs in the project folder
         )
