@@ -1,0 +1,210 @@
+"""Compose: scenes, voice clips and visual plans become a HyperFrames project.
+
+The rules from the media spike (docs/pipeline.md §7): every clip has an explicit duration, one
+caption group is on screen at a time, frame 0 shows the first scene, and GSAP is vendored so a
+render needs no network.
+"""
+
+import hashlib
+import json
+import shutil
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from html import escape
+from pathlib import Path
+
+from graph.schemas import SceneVisualPlan
+from render.renderer import OutputSettings
+from render.scenes import SceneInput, fill, scene_file, script_json
+from render.theme import Theme
+from render.timing import CaptionWord, caption_groups, place_scenes
+from voice.timestamps import WordTiming
+
+VENDOR = Path(__file__).parent / "vendor"
+WIPE = 0.9  # seconds a section wipe lasts, centred on the cut
+GRID = (16, 9)  # wipe cells across and down, 120 px each
+
+
+@dataclass(frozen=True)
+class VideoScene:
+    """A scene ready to render: approved narration, its voice clip, its visual plan."""
+
+    section: str
+    headline: str
+    plan: SceneVisualPlan
+    audio_key: str  # the clip's WAV in the media store; its name is its content's hash
+    clip_duration: float
+    words: list[WordTiming]
+    sources: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Composition:
+    """A HyperFrames project as data. Voice clips are named by media key, not copied, so the API
+    can hash a composition without downloading any audio."""
+
+    files: dict[str, str]  # project path -> text
+    assets: dict[str, Path]  # project path -> file in this repo (GSAP, the logo mark)
+    media: dict[str, str]  # project path -> media key (voice clips)
+    duration: float
+
+    def digest(self) -> str:
+        """hash(composition): same files in, same video out."""
+        sha = hashlib.sha256()
+        for path in sorted(self.files):
+            sha.update(f"{path}\n{self.files[path]}\n".encode())
+        for path in sorted(self.assets):
+            sha.update(f"{path}\n{_file_sha(self.assets[path])}\n".encode())
+        for path in sorted(self.media):
+            sha.update(f"{path}\n{self.media[path]}\n".encode())
+        return sha.hexdigest()
+
+    def write(self, folder: Path, downloaded: Mapping[str, Path]) -> None:
+        """Write the project into `folder`, with each media key's file from `downloaded`."""
+        if folder.exists():
+            shutil.rmtree(folder)
+        for path, text in self.files.items():
+            _target(folder, path).write_text(text)
+        for path, source in self.assets.items():
+            shutil.copyfile(source, _target(folder, path))
+        for path, key in self.media.items():
+            shutil.copyfile(downloaded[key], _target(folder, path))
+
+
+def render_key(composition: Composition, output: OutputSettings, renderer: str) -> str:
+    """The render cache key: the composition, how it is encoded, and by which backend."""
+    settings = f"{output.quality}/{output.fps}/{output.resolution}"
+    return hashlib.sha256(f"{composition.digest()}\n{settings}\n{renderer}".encode()).hexdigest()
+
+
+def scene_id(number: int) -> str:
+    return f"s{number:02d}"
+
+
+def compose(scenes: list[VideoScene], theme: Theme, gap: float) -> Composition:
+    placements, duration = place_scenes([scene.clip_duration for scene in scenes], gap)
+    files: dict[str, str] = {"hyperframes.json": json.dumps({"paths": {"assets": "assets"}})}
+    assets = {
+        "assets/vendor/gsap.min.js": VENDOR / "gsap.min.js",
+        "assets/brand/mark.png": theme.mark,
+    }
+    media: dict[str, str] = {}
+    hosts, wipes, voice, captions = [], [], [], []
+    for number, (scene, place) in enumerate(zip(scenes, placements, strict=True), start=1):
+        sid = scene_id(number)
+        offset = place.voice_start - place.start  # scene 1's picture starts before its voice
+        words = [replace_times(word, offset) for word in scene.words]
+        rendered = SceneInput(
+            id=sid,
+            section=scene.section,
+            headline=scene.headline,
+            duration=place.length,
+            words=words,
+            plan=scene.plan,
+            sources=scene.sources,
+            first=number == 1,
+        )
+        files[f"compositions/{sid}.html"] = scene_file(rendered)
+        hosts.append(_host(sid, place.start, place.length, track=1))
+        media[f"assets/voice/{sid}.wav"] = scene.audio_key
+        voice.append(
+            f'      <audio id="voice-{sid}" class="clip" src="assets/voice/{sid}.wav"'
+            f' data-start="{place.voice_start:.3f}" data-duration="{scene.clip_duration:.3f}"'
+            f' data-track-index="5" data-volume="1"></audio>'
+        )
+        captions += [
+            CaptionWord(w.word, place.voice_start + w.start, place.voice_start + w.end)
+            for w in scene.words
+        ]
+        if number > 1 and scene.section != scenes[number - 2].section:
+            wid = f"w{number:02d}"
+            files[f"compositions/{wid}.html"] = wipe_file(wid, seed=number)
+            wipes.append(_host(wid, max(place.start - WIPE / 2, 0), WIPE, track=2))
+    files["compositions/captions.html"] = captions_file(captions, duration, theme)
+    files["index.html"] = fill(
+        "index.html",
+        theme=theme.css_variables(),
+        duration=f"{duration:.3f}",
+        scenes="\n".join(hosts),
+        wipes="\n".join(wipes),
+        voice="\n".join(voice),
+    )
+    return Composition(files=files, assets=assets, media=media, duration=round(duration, 3))
+
+
+def replace_times(word: WordTiming, offset: float) -> WordTiming:
+    return word.model_copy(update={"start": word.start + offset, "end": word.end + offset})
+
+
+def _host(cid: str, start: float, length: float, track: int) -> str:
+    return (
+        f'      <div id="{cid}" data-composition-id="{cid}"'
+        f' data-composition-src="compositions/{cid}.html"'
+        f' data-start="{start:.3f}" data-duration="{length:.3f}" data-track-index="{track}"'
+        f' data-track-kind="graphics" data-width="1920" data-height="1080"></div>'
+    )
+
+
+def captions_file(words: list[CaptionWord], duration: float, theme: Theme) -> str:
+    groups = caption_groups(words)
+    markup = []
+    for g, group in enumerate(groups):
+        spans = "".join(
+            f'<span id="cap-{g}-{w}" class="word"><span class="block"></span>'
+            f'<span class="text">{escape(word.text)}</span></span>'
+            for w, word in enumerate(group.words)
+        )
+        markup.append(f'      <div id="cap-{g}" class="group">{spans}</div>')
+    data = {
+        "ink": theme.accent_ink,
+        "text": theme.text,
+        "groups": [
+            {
+                "start": round(group.start, 3),
+                "end": round(group.end, 3),
+                "words": [
+                    {"start": round(w.start, 3), "end": round(w.end, 3)} for w in group.words
+                ],
+            }
+            for group in groups
+        ],
+    }
+    return fill(
+        "captions.html",
+        duration=f"{duration:.3f}",
+        markup="\n".join(markup),
+        beats=script_json(data),
+    )
+
+
+def wipe_file(wid: str, seed: int) -> str:
+    across, down = GRID
+    cells, delays = [], []
+    for row in range(down):
+        for column in range(across):
+            jitter = ((seed * 131 + row * 17 + column * 29) % 11) / 11 * 0.06
+            delays.append(round(column / across * 0.2 + jitter, 3))
+            dark = " dark" if (row * 7 + column * 3 + seed) % 6 == 0 else ""
+            place = f"left: {column * 120}px; top: {row * 120}px"
+            cells.append(f'      <div class="cell{dark}" style="{place}"></div>')
+    return fill(
+        "wipe.html",
+        id=wid,
+        duration=f"{WIPE:.3f}",
+        markup="\n".join(cells),
+        beats=script_json({"cut": WIPE / 2, "delays": delays}),
+    )
+
+
+def _target(folder: Path, path: str) -> Path:
+    target = folder / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def _file_sha(path: Path) -> str:
+    sha = hashlib.sha256()
+    with path.open("rb") as file:
+        for block in iter(lambda: file.read(1 << 20), b""):
+            sha.update(block)
+    return sha.hexdigest()

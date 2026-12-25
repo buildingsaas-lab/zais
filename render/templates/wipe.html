@@ -1,0 +1,28 @@
+<template>
+  <!-- Section change: accent pixels fill the frame, the scene changes underneath, and they clear
+       again (registry: grid-pixelate-wipe). Expects: id, markup, beats. -->
+  <style>
+    #root { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+    #{{id}}-wrap .cell { position: absolute; width: 120px; height: 120px; background: var(--accent); }
+    #{{id}}-wrap .cell.dark { background: var(--surface); }
+  </style>
+  <div id="root" data-composition-id="{{id}}" data-width="1920" data-height="1080">
+    <div id="{{id}}-wrap" class="clip" data-start="0" data-duration="{{duration}}">
+{{markup}}
+    </div>
+  </div>
+  <script>
+    (function () {
+      const ID = "{{id}}";
+      const BEATS = {{beats}};
+      const tl = gsap.timeline({ paused: true });
+      const cells = Array.from(document.querySelectorAll("#" + ID + "-wrap .cell"));
+      cells.forEach(function (cell, i) {
+        const delay = BEATS.delays[i];
+        tl.fromTo(cell, { scale: 0 }, { scale: 1.02, duration: 0.16, ease: "power2.out" }, delay);
+        tl.to(cell, { scale: 0, duration: 0.16, ease: "power2.in" }, BEATS.cut + delay);
+      });
+      window.__timelines[ID] = tl;
+    })();
+  </script>
+</template>
