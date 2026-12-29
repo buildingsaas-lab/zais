@@ -8,6 +8,7 @@ import {
   LiveCriticLog,
   renderCritic,
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/critic-log";
+import { LogoCard } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/logo-card";
 import { RenderSettingsForm } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/render-settings-form";
 import {
   SceneWriting,
@@ -27,7 +28,7 @@ export function frameClass(isVertical: boolean): string {
 /**
  * A video's render: the latest MP4 (or the selected scene's still, before the first render), the
  * scene timeline and word timings, the selected scene as written (with a note to rewrite it),
- * then the render settings and the critic log, live while a render job runs.
+ * then the render settings, the logo and the critic log, live while a render job runs.
  */
 export function LiveRenderPanel({
   view,
@@ -64,7 +65,7 @@ export function LiveRenderPanel({
         <CardContent className="gap-4">
           {render && !render.current && render.status === "done" && (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
-              Scenes, clips or settings changed since this render. Render again to update it.
+              Scenes, clips, the logo or settings changed since this render. Render again to update it.
             </p>
           )}
           {videoUrl ? (
@@ -137,6 +138,15 @@ export function LiveRenderPanel({
         <RenderSettingsForm
           videoId={view.video_id}
           settings={view.settings}
+          isBusy={isBusy}
+          isVertical={isVertical}
+        />
+        <LogoCard
+          videoId={view.video_id}
+          settings={view.settings}
+          shown={view.logo}
+          box={view.logo_box}
+          logos={view.logos}
           isBusy={isBusy}
           isVertical={isVertical}
         />

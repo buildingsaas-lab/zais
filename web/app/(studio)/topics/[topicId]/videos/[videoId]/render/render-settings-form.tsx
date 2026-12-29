@@ -114,7 +114,8 @@ export function RenderSettingsForm({
   );
 }
 
-function SettingSelect<T extends string | number>({
+/** A labelled select of fixed options; it reports only a change of value. */
+export function SettingSelect<T extends string | number>({
   label,
   options,
   value,
@@ -130,7 +131,7 @@ function SettingSelect<T extends string | number>({
   const id = useId();
   const current = options.find((option) => option.value === value);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Select
         value={String(value)}
@@ -140,7 +141,7 @@ function SettingSelect<T extends string | number>({
           if (option && option.value !== value) onChange(option.value);
         }}
       >
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id} className="w-full min-w-0">
           <SelectValue>{current?.label}</SelectValue>
         </SelectTrigger>
         <SelectContent>

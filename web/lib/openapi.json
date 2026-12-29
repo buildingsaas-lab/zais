@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "Body_upload_logo_logos_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_logo_logos_post",
+        "type": "object"
+      },
       "ClaimOut": {
         "properties": {
           "source_id": {
@@ -217,6 +232,28 @@
           "score"
         ],
         "title": "DecisionSignal",
+        "type": "object"
+      },
+      "DefaultLogo": {
+        "description": "The logo videos show when they haven't picked one; null for the brand's mark.",
+        "properties": {
+          "logo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          }
+        },
+        "required": [
+          "logo_id"
+        ],
+        "title": "DefaultLogo",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -698,6 +735,80 @@
         "title": "LogEvent",
         "type": "object"
       },
+      "LogoBox": {
+        "description": "Where the logo goes at the video's logo size, in px of the frame: a box at `top` and\n`right`, which the logo fits inside against its top-right corner.",
+        "properties": {
+          "frame_height": {
+            "title": "Frame Height",
+            "type": "integer"
+          },
+          "frame_width": {
+            "title": "Frame Width",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "top": {
+            "title": "Top",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame_width",
+          "frame_height",
+          "top",
+          "right",
+          "width",
+          "height"
+        ],
+        "title": "LogoBox",
+        "type": "object"
+      },
+      "LogoOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "is_default",
+          "created_at"
+        ],
+        "title": "LogoOut",
+        "type": "object"
+      },
       "ProgressEvent": {
         "properties": {
           "at": {
@@ -998,6 +1109,34 @@
             "title": "Fps",
             "type": "integer"
           },
+          "logo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "mark",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "format": "uuid",
+                "type": "string"
+              }
+            ],
+            "default": "default",
+            "title": "Logo"
+          },
+          "logo_size": {
+            "default": "medium",
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "title": "Logo Size",
+            "type": "string"
+          },
           "quality": {
             "default": "standard",
             "enum": [
@@ -1033,6 +1172,19 @@
           "can_render": {
             "title": "Can Render",
             "type": "boolean"
+          },
+          "logo": {
+            "$ref": "#/components/schemas/ShownLogo"
+          },
+          "logo_box": {
+            "$ref": "#/components/schemas/LogoBox"
+          },
+          "logos": {
+            "items": {
+              "$ref": "#/components/schemas/LogoOut"
+            },
+            "title": "Logos",
+            "type": "array"
           },
           "render": {
             "anyOf": [
@@ -1109,6 +1261,9 @@
           "scene_job",
           "render_job",
           "settings",
+          "logo",
+          "logo_box",
+          "logos",
           "scenes",
           "render",
           "to_write",
@@ -1590,6 +1745,42 @@
           "scenes"
         ],
         "title": "ShortMoment",
+        "type": "object"
+      },
+      "ShownLogo": {
+        "description": "The logo a video shows once its choice is followed through: an uploaded logo, the\nbrand's mark, or none.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "uploaded",
+              "mark",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "logo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ShownLogo",
         "type": "object"
       },
       "SourceKind": {
@@ -2740,6 +2931,181 @@
         "summary": "Resume",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/logos": {
+      "get": {
+        "operationId": "list_logos_logos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogoOut"
+                  },
+                  "title": "Response List Logos Logos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Logos",
+        "tags": [
+          "logos"
+        ]
+      },
+      "post": {
+        "description": "Add a logo. The same file twice is one logo: the first upload is returned.",
+        "operationId": "upload_logo_logos_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_logo_logos_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "The file is over 5 MB"
+          },
+          "415": {
+            "description": "The file isn't a PNG, JPEG or WebP image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Logo",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
+    "/logos/default": {
+      "put": {
+        "description": "Pick the logo videos show when they haven't picked one (null: the brand's mark).",
+        "operationId": "set_default_logo_logos_default_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultLogo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogoOut"
+                  },
+                  "title": "Response Set Default Logo Logos Default Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Logo not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Logo",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
+    "/logos/mark": {
+      "get": {
+        "description": "The brand's built-in mark: what a video shows until a logo is the default.",
+        "operationId": "brand_mark_logos_mark_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Brand Mark",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
+    "/logos/{logo_id}": {
+      "delete": {
+        "description": "Remove a logo. Videos that showed it go back to the default logo.",
+        "operationId": "delete_logo_logos__logo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "logo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Logo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Logo not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Logo",
+        "tags": [
+          "logos"
         ]
       }
     },

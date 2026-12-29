@@ -101,6 +101,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/logos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Logos */
+        get: operations["list_logos_logos_get"];
+        put?: never;
+        /**
+         * Upload Logo
+         * @description Add a logo. The same file twice is one logo: the first upload is returned.
+         */
+        post: operations["upload_logo_logos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logos/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Default Logo
+         * @description Pick the logo videos show when they haven't picked one (null: the brand's mark).
+         */
+        put: operations["set_default_logo_logos_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logos/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Mark
+         * @description The brand's built-in mark: what a video shows until a logo is the default.
+         */
+        get: operations["brand_mark_logos_mark_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logos/{logo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Logo
+         * @description Remove a logo. Videos that showed it go back to the default logo.
+         */
+        delete: operations["delete_logo_logos__logo_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics": {
         parameters: {
             query?: never;
@@ -386,6 +467,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_logo_logos_post */
+        Body_upload_logo_logos_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** ClaimOut */
         ClaimOut: {
             /**
@@ -473,6 +562,14 @@ export interface components {
             score: number;
             /** Value */
             value: string;
+        };
+        /**
+         * DefaultLogo
+         * @description The logo videos show when they haven't picked one; null for the brand's mark.
+         */
+        DefaultLogo: {
+            /** Logo Id */
+            logo_id: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -628,6 +725,44 @@ export interface components {
              */
             type: "log";
         };
+        /**
+         * LogoBox
+         * @description Where the logo goes at the video's logo size, in px of the frame: a box at `top` and
+         *     `right`, which the logo fits inside against its top-right corner.
+         */
+        LogoBox: {
+            /** Frame Height */
+            frame_height: number;
+            /** Frame Width */
+            frame_width: number;
+            /** Height */
+            height: number;
+            /** Right */
+            right: number;
+            /** Top */
+            top: number;
+            /** Width */
+            width: number;
+        };
+        /** LogoOut */
+        LogoOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
         /** ProgressEvent */
         ProgressEvent: {
             /**
@@ -756,6 +891,17 @@ export interface components {
              */
             fps: 30 | 60;
             /**
+             * Logo
+             * @default default
+             */
+            logo: ("default" | "mark" | "none") | string;
+            /**
+             * Logo Size
+             * @default medium
+             * @enum {string}
+             */
+            logo_size: "small" | "medium" | "large";
+            /**
              * Quality
              * @default standard
              * @enum {string}
@@ -774,6 +920,10 @@ export interface components {
             blockers: string[];
             /** Can Render */
             can_render: boolean;
+            logo: components["schemas"]["ShownLogo"];
+            logo_box: components["schemas"]["LogoBox"];
+            /** Logos */
+            logos: components["schemas"]["LogoOut"][];
             render: components["schemas"]["RenderOut"] | null;
             render_job: components["schemas"]["JobSummary"] | null;
             scene_job: components["schemas"]["JobSummary"] | null;
@@ -991,6 +1141,25 @@ export interface components {
             scenes: number[];
             /** Why */
             why: string;
+        };
+        /**
+         * ShownLogo
+         * @description The logo a video shows once its choice is followed through: an uploaded logo, the
+         *     brand's mark, or none.
+         */
+        ShownLogo: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "uploaded" | "mark" | "none";
+            /** Logo Id */
+            logo_id?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /**
          * SourceKind
@@ -1575,6 +1744,167 @@ export interface operations {
             };
             /** @description The job can't do that in its current state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_logos_logos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"][];
+                };
+            };
+        };
+    };
+    upload_logo_logos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_logo_logos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"];
+                };
+            };
+            /** @description The file is over 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file isn't a PNG, JPEG or WebP image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_default_logo_logos_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultLogo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"][];
+                };
+            };
+            /** @description Logo not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_mark_logos_mark_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_logo_logos__logo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                logo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Logo not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
