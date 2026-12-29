@@ -55,7 +55,14 @@ async function Analysis({ params }: Pick<PageProps<"/topics/[topicId]/analyzing"
   }
   const job = await getJob(jobId);
   if (job.error) return <Unavailable what="this analysis" />;
-  return <AnalysisView topicId={topic.data.id} topicTitle={topic.data.title} job={job.data} />;
+  return (
+    <AnalysisView
+      topicId={topic.data.id}
+      topicTitle={topic.data.title}
+      shortsOnly={topic.data.shorts_only}
+      job={job.data}
+    />
+  );
 }
 
 function AnalyzingSkeleton() {

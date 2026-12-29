@@ -7,6 +7,7 @@ from api.schemas.jobs import job_event_adapter
 from graph.checkpointer import serializer
 from graph.graph import TopicGraph, build_topic_graph
 from graph.llm import StructuredOutputError
+from graph.schemas import ShortIdea, ShortIdeas, TopicInput
 from graph.state import GraphContext
 from graph.tests.fakes import ScriptedModels
 from graph.tests.samples import (
@@ -34,15 +35,75 @@ def graph() -> TopicGraph:
     return build_topic_graph(InMemorySaver(serde=serializer()))
 
 
-async def run(graph: TopicGraph, models: ScriptedModels, research: FakeResearch) -> list[Any]:
+async def run(
+    graph: TopicGraph, models: ScriptedModels, research: FakeResearch, topic: TopicInput = TOPIC
+) -> list[Any]:
     """Runs the graph to the end; returns the events it sent."""
     context = GraphContext(models=models, research=research)
     return [
         job_event_adapter.validate_python(event)
         async for event in graph.astream(
-            {"topic": TOPIC}, CONFIG, context=context, stream_mode="custom"
+            {"topic": topic}, CONFIG, context=context, stream_mode="custom"
         )
     ]
+
+
+def ideas(*titles: str, hook: str = "Your agent just paid the wrong invoice.") -> ShortIdeas:
+    return ShortIdeas(
+        shorts=[
+            ShortIdea(title=title, hook=hook, idea=f"The idea of {title}", why="It lands alone")
+            for title in titles
+        ]
+    )
+
+
+async def test_a_shorts_only_topic_is_researched_then_planned_as_shorts(graph: TopicGraph) -> None:
+    models = ScriptedModels(
+        [
+            SERIES,  # a series by the rubric, but shorts were asked for
+            research_plan("web"),
+            extracted(1, 2),
+            verdicts("supported", "supported"),
+            ideas("Pause in one line", "Resume with Command"),
+        ]
+    )
+
+    events = await run(
+        graph, models, FakeResearch(), TOPIC.model_copy(update={"shorts_only": True})
+    )
+
+    values = (await graph.aget_state(CONFIG)).values
+    assert (values["decision"].format, values["decision"].videos) == ("shorts", 3)
+    assert [idea.title for idea in values["short_ideas"]] == [
+        "Pause in one line",
+        "Resume with Command",
+    ]
+    assert "episodes" not in values
+    (decision,) = [event for event in events if event.type == "decision"]
+    assert (decision.format, decision.signals) == ("shorts", [])
+    prompt = str(models.calls[-1][0].content)
+    assert "There is no long video" in prompt and "Claim citing S1" in prompt
+    assert ("plan", "done") in [(e.step, e.status) for e in events if e.type == "step"]
+
+
+async def test_planned_shorts_need_short_hooks_and_their_own_titles(graph: TopicGraph) -> None:
+    long_hook = " ".join(["word"] * 21)
+    models = ScriptedModels(
+        [
+            SINGLE,
+            research_plan("web"),
+            extracted(1),
+            verdicts("supported"),
+            ideas("Same", "same", hook=long_hook),
+            ideas("Pause in one line"),
+        ]
+    )
+
+    await run(graph, models, FakeResearch(), TOPIC.model_copy(update={"shorts_only": True}))
+
+    retry = str(models.calls[-1][-1].content)
+    assert "short 1's hook is over 20 words" in retry and "the same title" in retry
+    assert len((await graph.aget_state(CONFIG)).values["short_ideas"]) == 1
 
 
 async def test_a_series_is_researched_checked_and_planned(graph: TopicGraph) -> None:

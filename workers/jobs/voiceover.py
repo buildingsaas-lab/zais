@@ -2,7 +2,8 @@
 
 Runs once the script is approved. A clip is keyed by hash(narration + voice + speed): a scene
 whose clip already has its key is kept, audio made earlier under the key is reused, and only the
-rest is spoken. So "Regenerate changed" is this same job again.
+rest is spoken. So "Regenerate changed" is this same job again. Writing the scenes comes after,
+from the Render tab's button: it uses Claude, so it never starts on its own.
 """
 
 import asyncio
@@ -14,7 +15,13 @@ from api.db.models import Clip, Scene, Video
 from api.schemas.jobs import LogEvent
 from api.schemas.voiceover import VoiceSettings
 from api.status import Status
-from api.voiceover import clip_key, latest_clips, script_approved, video_scenes, voice_settings
+from api.voiceover import (
+    clip_key,
+    latest_clips,
+    script_approved,
+    video_scenes,
+    voice_settings,
+)
 from voice.timestamps import (
     MIN_HEARD_SHARE,
     check_timings,

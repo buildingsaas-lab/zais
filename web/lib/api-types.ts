@@ -21,27 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/jobs/render-demo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Render Demo
-         * @description Start a dummy render job for the Render screen's critic log. Replaced by real renders
-         *     (`POST /videos/{id}/renders`) in M8, once videos live in the database.
-         */
-        post: operations["start_render_demo_jobs_render_demo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -122,6 +101,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/logos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Logos */
+        get: operations["list_logos_logos_get"];
+        put?: never;
+        /**
+         * Upload Logo
+         * @description Add a logo. The same file twice is one logo: the first upload is returned.
+         */
+        post: operations["upload_logo_logos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logos/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Default Logo
+         * @description Pick the logo videos show when they haven't picked one (null: the brand's mark).
+         */
+        put: operations["set_default_logo_logos_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logos/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Mark
+         * @description The brand's built-in mark: what a video shows until a logo is the default.
+         */
+        get: operations["brand_mark_logos_mark_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logos/{logo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Logo
+         * @description Remove a logo. Videos that showed it go back to the default logo.
+         */
+        delete: operations["delete_logo_logos__logo_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics": {
         parameters: {
             query?: never;
@@ -197,6 +257,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{video_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Render */
+        get: operations["get_render_videos__video_id__render_get"];
+        put?: never;
+        /**
+         * Make Render
+         * @description Render the video once every scene is written for its current clip.
+         */
+        post: operations["make_render_videos__video_id__render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/render/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Render Settings
+         * @description Save how the video renders. Any change makes the last render stale.
+         */
+        put: operations["save_render_settings_videos__video_id__render_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{video_id}/scenes/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Scenes
+         * @description Write the scenes whose file is missing or stale. Scenes that still match are kept.
+         */
+        post: operations["write_scenes_videos__video_id__scenes_write_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/videos/{video_id}/scenes/{scene_id}": {
         parameters: {
             query?: never;
@@ -218,6 +339,27 @@ export interface paths {
         patch: operations["edit_scene_videos__video_id__scenes__scene_id__patch"];
         trace?: never;
     };
+    "/videos/{video_id}/scenes/{scene_id}/rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Scene
+         * @description Write one scene again, as its note asks. The scene as it is stays until the new one is
+         *     ready; other scenes that are missing or stale are written too.
+         */
+        post: operations["rewrite_scene_videos__video_id__scenes__scene_id__rewrite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/videos/{video_id}/script": {
         parameters: {
             query?: never;
@@ -230,7 +372,8 @@ export interface paths {
         put?: never;
         /**
          * Write Script
-         * @description Start writing the script; it pauses for your review when written.
+         * @description Start writing the script; it pauses for your review when written. With `shorts`, up to 3
+         *     moments of the first draft are picked for 9:16 shorts, each written as its own script.
          */
         post: operations["write_script_videos__video_id__script_post"];
         delete?: never;
@@ -324,6 +467,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_logo_logos_post */
+        Body_upload_logo_logos_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** ClaimOut */
         ClaimOut: {
             /**
@@ -362,9 +513,20 @@ export interface components {
             /** Words */
             words: components["schemas"]["WordTiming"][];
         };
+        /** CriticEntry */
+        CriticEntry: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
+        };
         /**
          * DecisionEvent
-         * @description Single video or series, and why.
+         * @description Single video or series, and why; or shorts only, as the person asked.
          */
         DecisionEvent: {
             /**
@@ -376,7 +538,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "single" | "series";
+            format: "single" | "series" | "shorts";
             /** Reason */
             reason: string;
             /** Signals */
@@ -400,6 +562,14 @@ export interface components {
             score: number;
             /** Value */
             value: string;
+        };
+        /**
+         * DefaultLogo
+         * @description The logo videos show when they haven't picked one; null for the brand's mark.
+         */
+        DefaultLogo: {
+            /** Logo Id */
+            logo_id: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -469,7 +639,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "analyze_topic" | "write_script" | "voiceover" | "render";
+        JobKind: "analyze_topic" | "write_script" | "voiceover" | "write_scenes" | "render";
         /**
          * JobResume
          * @description Continue a job that paused over budget, with a higher budget.
@@ -555,6 +725,44 @@ export interface components {
              */
             type: "log";
         };
+        /**
+         * LogoBox
+         * @description Where the logo goes at the video's logo size, in px of the frame: a box at `top` and
+         *     `right`, which the logo fits inside against its top-right corner.
+         */
+        LogoBox: {
+            /** Frame Height */
+            frame_height: number;
+            /** Frame Width */
+            frame_width: number;
+            /** Height */
+            height: number;
+            /** Right */
+            right: number;
+            /** Top */
+            top: number;
+            /** Width */
+            width: number;
+        };
+        /** LogoOut */
+        LogoOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
         /** ProgressEvent */
         ProgressEvent: {
             /**
@@ -593,15 +801,149 @@ export interface components {
             type: "render_attempt";
         };
         /**
-         * RenderDemoCreate
-         * @description Start a dummy render job (until real renders land in M8).
+         * RenderBackend
+         * @enum {string}
          */
-        RenderDemoCreate: {
+        RenderBackend: "hyperframes" | "remotion";
+        /** RenderOut */
+        RenderOut: {
+            /** Attempt */
+            attempt: number;
             /**
-             * Scene Position
-             * @default 2
+             * Created At
+             * Format: date-time
              */
-            scene_position: number;
+            created_at: string;
+            /** Critic Log */
+            critic_log: components["schemas"]["CriticEntry"][];
+            /** Current */
+            current: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Attempts */
+            max_attempts: number;
+            status: components["schemas"]["Status"];
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Video Url */
+            video_url: string | null;
+        };
+        /** RenderScene */
+        RenderScene: {
+            /** Can Write */
+            can_write: boolean;
+            /** Duration */
+            duration: number | null;
+            /** Headline */
+            headline: string;
+            /** Narration */
+            narration: string;
+            /** Note */
+            note: string;
+            /** Position */
+            position: number;
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /** Section */
+            section: string;
+            /** Start */
+            start: number | null;
+            /** Stills */
+            stills: string[];
+            /**
+             * Suggested
+             * @enum {string}
+             */
+            suggested: "title_card" | "code" | "diagram" | "chart" | "screen";
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /**
+             * Visual State
+             * @enum {string}
+             */
+            visual_state: "missing" | "stale" | "ready";
+            /** Voice Start */
+            voice_start: number | null;
+            /** Words */
+            words: components["schemas"]["WordTiming"][];
+            /** Writer */
+            writer: string;
+        };
+        /**
+         * RenderSettings
+         * @description How a video renders. Saved on the video; an empty dict means these defaults.
+         */
+        RenderSettings: {
+            /** @default hyperframes */
+            backend: components["schemas"]["RenderBackend"];
+            /**
+             * Fps
+             * @default 30
+             * @enum {integer}
+             */
+            fps: 30 | 60;
+            /**
+             * Logo
+             * @default default
+             */
+            logo: ("default" | "mark" | "none") | string;
+            /**
+             * Logo Size
+             * @default medium
+             * @enum {string}
+             */
+            logo_size: "small" | "medium" | "large";
+            /**
+             * Quality
+             * @default standard
+             * @enum {string}
+             */
+            quality: "draft" | "standard" | "high";
+            /**
+             * Resolution
+             * @default 1080p
+             * @enum {string}
+             */
+            resolution: "1080p" | "4k";
+        };
+        /** RenderView */
+        RenderView: {
+            /** Blockers */
+            blockers: string[];
+            /** Can Render */
+            can_render: boolean;
+            logo: components["schemas"]["ShownLogo"];
+            logo_box: components["schemas"]["LogoBox"];
+            /** Logos */
+            logos: components["schemas"]["LogoOut"][];
+            render: components["schemas"]["RenderOut"] | null;
+            render_job: components["schemas"]["JobSummary"] | null;
+            scene_job: components["schemas"]["JobSummary"] | null;
+            /** Scenes */
+            scenes: components["schemas"]["RenderScene"][];
+            /** Script Approved */
+            script_approved: boolean;
+            settings: components["schemas"]["RenderSettings"];
+            status: components["schemas"]["Status"];
+            /** To Write */
+            to_write: number;
+            /**
+             * Video Id
+             * Format: uuid
+             */
+            video_id: string;
+            /** Write Budget Usd */
+            write_budget_usd: number;
+            /** Writers */
+            writers: string[];
         };
         /** ResearchFact */
         ResearchFact: {
@@ -717,6 +1059,18 @@ export interface components {
              */
             note: string;
         };
+        /**
+         * RewriteScene
+         * @description Write one scene again, changing it as the note says. The note stays with the scene and is
+         *     given to its writer every time; an empty note clears it.
+         */
+        RewriteScene: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** SceneEdit */
         SceneEdit: {
             /** Narration */
@@ -775,6 +1129,40 @@ export interface components {
             video_id: string;
         };
         /**
+         * ShortMoment
+         * @description What a short was planned as: the moment of its long video's script it was picked for
+         *     (`scenes`), or, for a stand-alone short of a shorts-only topic, its idea alone (no scenes).
+         */
+        ShortMoment: {
+            /** Hook */
+            hook: string;
+            /** Idea */
+            idea: string;
+            /** Scenes */
+            scenes?: number[];
+            /** Why */
+            why: string;
+        };
+        /**
+         * ShownLogo
+         * @description The logo a video shows once its choice is followed through: an uploaded logo, the
+         *     brand's mark, or none.
+         */
+        ShownLogo: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "uploaded" | "mark" | "none";
+            /** Logo Id */
+            logo_id?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /**
          * SourceKind
          * @enum {string}
          */
@@ -827,6 +1215,11 @@ export interface components {
             /** Budget Usd */
             budget_usd?: number | null;
             /**
+             * Shorts Only
+             * @default false
+             */
+            shorts_only: boolean;
+            /**
              * Target Minutes
              * @description Target length of one video
              * @default 25
@@ -835,13 +1228,17 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** TopicDecision */
+        /**
+         * TopicDecision
+         * @description Single video or series, by the rubric; or shorts, when the person asked for shorts only
+         *     (then `videos` is the most shorts the plan may have, and there is no rubric).
+         */
         TopicDecision: {
             /**
              * Format
              * @enum {string}
              */
-            format: "single" | "series";
+            format: "single" | "series" | "shorts";
             /** Reason */
             reason: string;
             /** Signals */
@@ -881,6 +1278,11 @@ export interface components {
              *     }
              */
             research: components["schemas"]["ResearchSummary"];
+            /**
+             * Shorts Only
+             * @default false
+             */
+            shorts_only: boolean;
             status: components["schemas"]["Status"];
             /** Target Minutes */
             target_minutes: number;
@@ -901,9 +1303,10 @@ export interface components {
         };
         /**
          * TopicFormat
+         * @description One long video, a series of them, or (asked for on the New topic form) stand-alone shorts.
          * @enum {string}
          */
-        TopicFormat: "single" | "series";
+        TopicFormat: "single" | "series" | "shorts";
         /** TopicSummary */
         TopicSummary: {
             /** Audience */
@@ -921,6 +1324,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Shorts Only
+             * @default false
+             */
+            shorts_only: boolean;
             status: components["schemas"]["Status"];
             /** Target Minutes */
             target_minutes: number;
@@ -983,12 +1391,18 @@ export interface components {
         VideoDetail: {
             /** Episode */
             episode: number;
+            /** @default long */
+            format: components["schemas"]["VideoFormat"];
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            parent?: components["schemas"]["VideoRef"] | null;
             plan: components["schemas"]["VideoPlan"] | null;
+            short?: components["schemas"]["ShortMoment"] | null;
+            /** Shorts */
+            shorts?: components["schemas"]["VideoRef"][];
             stages: components["schemas"]["VideoStages"];
             /** Title */
             title: string;
@@ -1002,6 +1416,13 @@ export interface components {
             topic_title: string;
         };
         /**
+         * VideoFormat
+         * @description A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one or,
+         *     in a shorts-only topic, standing on its own.
+         * @enum {string}
+         */
+        VideoFormat: "long" | "short";
+        /**
          * VideoPlan
          * @description What the episode plan says a video covers.
          */
@@ -1012,8 +1433,23 @@ export interface components {
             outline: string[];
         };
         /**
+         * VideoRef
+         * @description Another video, named: a short's long video, or one of a long video's shorts.
+         */
+        VideoRef: {
+            /** Episode */
+            episode: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * VideoStages
-         * @description Where each stage of the video is. The script and voiceover run for real so far (M7).
+         * @description Where each stage of the video is. The script, voiceover and render run for real (M8).
          */
         VideoStages: {
             /** @default not_started */
@@ -1028,6 +1464,8 @@ export interface components {
         VideoSummary: {
             /** Episode */
             episode: number;
+            /** @default long */
+            format: components["schemas"]["VideoFormat"];
             /**
              * Id
              * Format: uuid
@@ -1035,7 +1473,11 @@ export interface components {
             id: string;
             plan: components["schemas"]["VideoPlan"] | null;
             /** @default not_started */
+            render_status: components["schemas"]["Status"];
+            /** @default not_started */
             script_status: components["schemas"]["Status"];
+            /** Shorts */
+            shorts?: components["schemas"]["VideoSummary"][];
             status: components["schemas"]["Status"];
             /** Title */
             title: string;
@@ -1126,6 +1568,17 @@ export interface components {
              */
             alive: number;
         };
+        /**
+         * WriteScript
+         * @description How to write a video's script. `shorts`: also pick up to 3 moments for 9:16 shorts.
+         */
+        WriteScript: {
+            /**
+             * Shorts
+             * @default false
+             */
+            shorts: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -1151,39 +1604,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
-    start_render_demo_jobs_render_demo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RenderDemoCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1346,6 +1766,167 @@ export interface operations {
             };
             /** @description The job can't do that in its current state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_logos_logos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"][];
+                };
+            };
+        };
+    };
+    upload_logo_logos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_logo_logos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"];
+                };
+            };
+            /** @description The file is over 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file isn't a PNG, JPEG or WebP image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_default_logo_logos_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultLogo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"][];
+                };
+            };
+            /** @description Logo not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    brand_mark_logos_mark_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_logo_logos__logo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                logo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Logo not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1529,6 +2110,162 @@ export interface operations {
             };
         };
     };
+    get_render_videos__video_id__render_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_render_videos__video_id__render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_render_settings_videos__video_id__render_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_scenes_videos__video_id__scenes_write_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     edit_scene_videos__video_id__scenes__scene_id__patch: {
         parameters: {
             query?: never;
@@ -1552,6 +2289,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Video not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_scene_videos__video_id__scenes__scene_id__rewrite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteScene"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
                 };
             };
             /** @description Video not found */
@@ -1619,7 +2399,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WriteScript"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

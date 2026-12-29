@@ -22,11 +22,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type DecisionSignal,
   getTopic,
+  type Status,
   type TopicDetail,
   type TopicFormat,
   type VideoSummary,
 } from "@/lib/api";
-import { getTopic as getSampleTopic, type MockTopic } from "@/lib/mock";
+import { getTopic as getSampleTopic, type MockTopic, type Stage } from "@/lib/mock";
 import { videoHref } from "@/lib/video-progress";
 
 /**
@@ -81,15 +82,27 @@ function TopicHeader({
 }
 
 function formatLabel(format: TopicFormat, videos: number): string {
+  if (format === "shorts") return `Shorts only · ${videos} shorts`;
   return format === "series" ? `Series · ${videos} videos` : "Single video";
+}
+
+/** "Series · 3 videos · intermediate devs · ~25 min each", or the same while it's analyzed. */
+function topicSummary(topic: TopicDetail): string {
+  const audience = topic.audience.toLowerCase();
+  const { decision } = topic;
+  if (topic.shorts_only) {
+    const what = decision ? formatLabel("shorts", topic.videos.length) : "Being analyzed · shorts only";
+    return `${what} · ${audience} · 9:16, under 1 min each`;
+  }
+  return decision
+    ? `${formatLabel(decision.format, decision.videos)} · ${audience} · ~${topic.target_minutes} min each`
+    : `Being analyzed · ${audience} · ~${topic.target_minutes} min videos`;
 }
 
 /** A topic from the API: its decision, research pack and planned videos, once analyzed. */
 function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
   const { decision } = topic;
-  const summary = decision
-    ? `${formatLabel(decision.format, decision.videos)} · ${topic.audience.toLowerCase()} · ~${topic.target_minutes} min each`
-    : `Being analyzed · ${topic.audience.toLowerCase()} · ~${topic.target_minutes} min videos`;
+  const summary = topicSummary(topic);
   const analysisHref = `/topics/${topic.id}/analyzing`;
 
   return (
@@ -108,7 +121,7 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
         <Card className="min-w-0 flex-[2_1_32rem]">
           <CardHeader>
             <CardTitle className="text-base font-semibold">
-              <h2>Videos</h2>
+              <h2>{topic.shorts_only ? "Shorts" : "Videos"}</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -120,7 +133,9 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
               </ol>
             ) : (
               <p className="text-[13px] text-muted-foreground">
-                No videos yet. Research and the episode plan add them, one per planned video.
+                {topic.shorts_only
+                  ? "No shorts yet. Research and the shorts plan add them, up to 3."
+                  : "No videos yet. Research and the episode plan add them, one per planned video."}
               </p>
             )}
           </CardContent>
@@ -134,7 +149,7 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
               href={`/topics/${topic.id}/research`}
             />
           )}
-          {decision ? (
+          {topic.shorts_only ? null : decision ? (
             <DecisionCard
               format={decision.format}
               signals={decision.signals}
@@ -224,28 +239,75 @@ const VOICE_STATUS: Record<VideoSummary["voice_status"], string> = {
   failed: "Voiceover failed",
 };
 
-/** A planned video: its title, what a viewer can do after watching, and where it is: its script,
- * then (once the script is approved) its voiceover. */
+const RENDER_STATUS: Record<VideoSummary["render_status"], string> = {
+  not_started: "Render not started",
+  running: "Rendering",
+  needs_you: "Ready to render",
+  done: "Video rendered",
+  failed: "Render failed",
+};
+
+/** The stage a video is at, its page and its badge: the script, then (once approved) its
+ * voiceover, then (once every clip is ready) its render. */
+function currentStage(video: VideoSummary): { stage: Stage; status: Status; label: string } {
+  if (video.script_status !== "done") {
+    return { stage: "script", status: video.script_status, label: SCRIPT_STATUS[video.script_status] };
+  }
+  if (video.voice_status !== "done") {
+    return { stage: "voice", status: video.voice_status, label: VOICE_STATUS[video.voice_status] };
+  }
+  return { stage: "render", status: video.render_status, label: RENDER_STATUS[video.render_status] };
+}
+
+/** A planned video: its title, what a viewer can do after watching, and where it is; then
+ * its shorts, if it has any. */
 function PlannedVideo({ topicId, video }: { topicId: string; video: VideoSummary }) {
-  const isVoiceStage = video.script_status === "done";
+  const { stage, status, label } = currentStage(video);
+  const shorts = video.shorts ?? [];
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
-        <Link
-          href={videoHref(topicId, video.id, isVoiceStage ? "voice" : "script")}
-          className="font-medium underline-offset-4 hover:underline"
-        >
-          <span className="text-muted-foreground">{video.episode}.</span> {video.title}
-        </Link>
-        {video.plan && (
-          <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
-        )}
+    <li className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
+          <Link
+            href={videoHref(topicId, video.id, stage)}
+            className="font-medium underline-offset-4 hover:underline"
+          >
+            <span className="text-muted-foreground">{video.episode}.</span> {video.title}
+          </Link>
+          {video.plan && (
+            <p className="text-[13px] text-muted-foreground">{video.plan.outcomes.join(" · ")}</p>
+          )}
+        </div>
+        <StatusBadge status={status}>{label}</StatusBadge>
       </div>
-      {isVoiceStage ? (
-        <StatusBadge status={video.voice_status}>{VOICE_STATUS[video.voice_status]}</StatusBadge>
-      ) : (
-        <StatusBadge status={video.script_status}>{SCRIPT_STATUS[video.script_status]}</StatusBadge>
+      {shorts.length > 0 && (
+        <ol aria-label={`Shorts from video ${video.episode}`} className="flex flex-col gap-2 border-l-2 pl-4">
+          {shorts.map((short) => (
+            <PlannedShort key={short.id} topicId={topicId} short={short} />
+          ))}
+        </ol>
       )}
+    </li>
+  );
+}
+
+/** One short of a planned video: 9:16, its title and where it is. */
+function PlannedShort({ topicId, short }: { topicId: string; short: VideoSummary }) {
+  const { stage, status, label } = currentStage(short);
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="flex min-w-0 flex-[1_1_16rem] items-center gap-2">
+        <Badge variant="outline" className="text-zinc-700">
+          Short · 9:16
+        </Badge>
+        <Link
+          href={videoHref(topicId, short.id, stage)}
+          className="min-w-0 text-sm font-medium underline-offset-4 hover:underline"
+        >
+          {short.title}
+        </Link>
+      </div>
+      <StatusBadge status={status}>{label}</StatusBadge>
     </li>
   );
 }

@@ -71,10 +71,10 @@ class StepEvent(EventBase):
 
 
 class DecisionEvent(EventBase):
-    """Single video or series, and why."""
+    """Single video or series, and why; or shorts only, as the person asked."""
 
     type: Literal["decision"] = "decision"
-    format: Literal["single", "series"]
+    format: Literal["single", "series", "shorts"]
     videos: int
     reason: str
     signals: list[DecisionSignal] = Field(default_factory=list)
@@ -164,9 +164,3 @@ class JobResume(BaseModel):
     """Continue a job that paused over budget, with a higher budget."""
 
     budget_usd: float = Field(gt=0, le=100)
-
-
-class RenderDemoCreate(BaseModel):
-    """Start a dummy render job (until real renders land in M8)."""
-
-    scene_position: int = Field(default=2, ge=1)

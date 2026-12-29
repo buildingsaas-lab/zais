@@ -130,3 +130,24 @@ def test_planned_videos_carry_their_outcomes_and_outline(
 
     assert video["plan"] == {"outcomes": ["Tokenise"], "outline": ["Intro"]}
     assert client.get("/topics").json()[0]["video_count"] == 1
+
+
+def test_a_shorts_only_topic_lists_its_shorts_as_its_videos(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    created = client.post("/topics", json={"title": "Interrupts", "shorts_only": True}).json()
+    assert created["shorts_only"] is True
+    db.execute(
+        "INSERT INTO videos (topic_id, episode, title, status, format) VALUES "
+        "(%s, 1, 'Pause in one line', 'not_started', 'short'), "
+        "(%s, 2, 'Resume with Command', 'not_started', 'short')",
+        (created["id"], created["id"]),
+    )
+
+    videos = client.get(f"/topics/{created['id']}").json()["videos"]
+
+    assert [(v["episode"], v["format"], v["shorts"]) for v in videos] == [
+        (1, "short", []),
+        (2, "short", []),
+    ]
+    assert client.get("/topics").json()[0]["video_count"] == 2

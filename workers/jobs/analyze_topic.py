@@ -28,6 +28,7 @@ NODE_PROGRESS = {
     "fact_check": 0.85,
     "recheck_flagged": 0.92,
     "plan_episodes": 1.0,
+    "plan_shorts": 1.0,
 }
 RESEARCH_START, RESEARCH_END = 0.25, 0.7
 
@@ -46,13 +47,18 @@ async def analyze_topic(ctx: JobContext) -> None:
     saved = (await graph.aget_state(config)).values
     if not saved:  # a fresh job
         await _run(ctx, graph, config, _start(topic))
-    elif "episodes" not in saved:  # paused or stopped part-way: carry on from the checkpoint
+    elif not planned(saved):  # paused or stopped part-way: carry on from the checkpoint
         # (Not `state.next`: a job stopped mid-stream can leave it empty with work still to do.)
         await _run(ctx, graph, config, None)
     # Otherwise the graph had already finished; only saving its results is left.
 
     values = cast(TopicState, (await graph.aget_state(config)).values)
     await save_results(ctx.session, topic, values)
+
+
+def planned(values: dict[str, Any]) -> bool:
+    """The graph has finished: the episodes, or a shorts-only topic's shorts, are planned."""
+    return "episodes" in values or "short_ideas" in values
 
 
 def _start(topic: Topic) -> TopicState:
@@ -63,6 +69,7 @@ def _start(topic: Topic) -> TopicState:
             brief=topic.brief,
             audience=topic.audience,
             target_minutes=topic.target_minutes,
+            shorts_only=topic.shorts_only,
         )
     }
 
@@ -112,4 +119,4 @@ async def _finished(ctx: JobContext, research: Research, updates: dict[str, Any]
             await ctx.send(totals)
         if not cached:
             progress = research.progress() if node == "research_worker" else NODE_PROGRESS[node]
-            await ctx.checkpoint(node, progress, Usage.total(update.get("usage", [])))
+            await ctx.checkpoint(node, progress, Usage.by_model(update.get("usage", [])))

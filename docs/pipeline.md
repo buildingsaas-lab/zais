@@ -9,14 +9,15 @@ topic ─► analyze ─► research (Send ×N) ─► fact check (≤2) ─► 
                                                                               │
           ┌───────────────────────────────────────────────────────────────────┘
           ▼
-     voiceover ─► word timings ─► plan visuals (search_library) ─► compose ─► render ─► critic (≤3)
+     voiceover ─► word timings ─► write scenes (Claude Code) ─► compose ─► render ─► critic (≤3)
                                                                                          │
                                                                                          ▼
                                                                                      repurpose
 ```
 
-Stages 1–3 run as LangGraph nodes on the LLM. Stages 4–7 are media work and run in workers.
-Only one local model runs at a time (see CLAUDE.md, *Local models*).
+Stages 1–3 run as LangGraph nodes on the LLM. Stages 4–7 are media work and run in workers; stage 6 is
+written by Claude (Claude Code, or the API).
+Only one local model runs at a time (see CLAUDE.md, *Models*).
 
 Measured in the media spike ([spikes/media/FINDINGS.md](../spikes/media/FINDINGS.md)) for a
 1-minute video on a 16 GB M1 Pro: script 25–90 s (qwen3:8b), voiceover 7 s, word timings 7 s,
@@ -27,7 +28,16 @@ render 25 s.
 ## Agent framework
 
 LangGraph does the orchestration: `StateGraph`, `Send` fan-out, `interrupt()` + Postgres
-checkpointer, capped loops. Nodes use LangChain v1 `ChatOllama` with `with_structured_output`.
+checkpointer, capped loops. Nodes ask `graph/llm.py` for their model and use `with_structured_output`.
+
+Models: every node runs on Claude Code by default (`ChatClaudeCode`, `graph/claude_code.py`): one
+`claude -p` process per call, on the plan Claude Code is signed in with. The call replaces Claude Code's
+system prompt with the node's, has no tools, settings, MCP servers or saved session, runs in an empty
+folder, and reads the prompt on stdin; `--json-schema` makes Claude Code check the answer against the
+node's schema, and our own validation and retries (≤ 2) still apply. A Sonnet call takes about 3 s.
+At most 4 run at once. When the plan is out of usage (or Claude Code is signed out), the node runs the
+same model through the API (`CLAUDE_CODE_FALLBACK`, priced at API rates) until the plan resets.
+`ollama:qwen3:8b` still works per node; embeddings stay on Ollama.
 
 Tools such as web search are **plain async functions with typed inputs and outputs**, and each
 one is wrapped as a LangChain tool at the edge. This keeps them framework-neutral. The same
@@ -74,6 +84,28 @@ inside a node.
 (title, 1–5 outcomes, 3–10 outline headings); a wrong count is retried. The worker creates the topic's
 videos from it, unless the topic already has videos. Approving the plan comes with M6's review step.
 
+## 2c. Shorts-only topics
+
+| | |
+|---|---|
+| In | a topic created with "Make: Shorts only · 9:16" on the New topic form (`POST /topics` with `{"shorts_only": true}`, saved as `topics.shorts_only`) |
+| Out | up to 3 stand-alone short videos (`videos.format = 'short'`, no `parent_id`, episodes 1–3 in the topic), each with its own script, voiceover and render |
+| Code | `graph/nodes/plan_shorts.py` (`plan_shorts.v1`), `stand_alone_short` in `workers/jobs/topic_results.py` |
+| Model | `MODEL_PLAN` (thinking on) |
+
+The topic is assessed, researched and fact-checked as usual (§1, §2); only the ends change.
+`decide_format` skips the rubric and decides `format = 'shorts'`, `videos = 3` (the most the plan may
+have), with no signals. In place of the episode plan, `plan_shorts` reads the *supported* facts and plans
+1–3 shorts that each land one idea: a title (≤ 60 characters), a hook (≤ 20 words), the idea and why it
+works on its own. Hooks and unique titles are checked as for picked moments (§3b), and a failed check is
+retried. The worker saves each idea as a short (plan: the idea, one `Short` section and the idea itself;
+no excerpt). Like planned episodes, their scripts start from their Script tabs.
+
+A stand-alone short is written as in §3b, from the facts alone: the prompt says there is no long video,
+and the short ends on its idea instead of pointing to "the full video". Its Script tab shows "The idea"
+(hook, idea, why it works) and no long video to link back to. The topic page lists the shorts under
+"Shorts"; there is no decision card, since nothing was scored.
+
 ## 3. Script + human review
 
 | | |
@@ -81,7 +113,7 @@ videos from it, unless the topic already has videos. Approving the plan comes wi
 | In | the video's plan (outcomes, outline), the topic's supported facts, `voice/style_guide.md` |
 | Out | `ScriptScene[]` (section, title, narration, on-screen text, visual, `claims[].source_id`, flagged sentences) |
 | Review | `interrupt()` pauses the graph; the UI edits scenes; Approve or Request changes → `Command(resume=...)` |
-| Code | `graph/script_graph.py`: `write_script` → `check_coverage` → `review_script`; job `workers/jobs/write_script.py` |
+| Code | `graph/script_graph.py`: `write_script` → `check_coverage` → (`pick_shorts`) → `review_script`; job `workers/jobs/write_script.py` |
 
 One `write_script` job per video (the script page's Write script button). The writer
 (`write_section.v2`) writes one outline section per call, about `target_minutes × 150 / sections`
@@ -117,6 +149,35 @@ and render go stale. Approve finishes the job (scenes `done`) and queues the voi
 changes needs a note; the writer revises every
 section from the current draft, keeping your edits, and it comes back for review. At most 2 rounds,
 then edit or approve.
+
+## 3b. Shorts (9:16)
+
+| | |
+|---|---|
+| In | a long video's first checked draft, asked for with "Also write shorts" on its Script tab (`POST /videos/{id}/script` with `{"shorts": true}`) |
+| Out | up to 3 short videos (`videos.format = 'short'`, `parent_id` = the long video), each with its own script, voiceover and render |
+| Code | `graph/nodes/pick_shorts.py` (`pick_shorts.v1`), `graph/nodes/write_script.py` (`write_short.v2`), `_add_shorts` in `workers/jobs/write_script.py` |
+| Model | `MODEL_SCRIPT` picks and writes them (thinking on to pick, off to write) |
+
+A short is a video, not a cut of the long one: it is written for 9:16 from the start, so it opens on its
+own hook instead of starting mid-thought, and its scenes are designed for a phone.
+
+- **Pick** (once, after the first draft's coverage check, never on a revision): the model reads the draft's
+  scenes, numbered, and picks 1–3 moments that stand on their own. Each has a title (≤ 60 characters), a hook
+  (≤ 20 words: the first line said), the idea, the scene numbers it comes from (1–4, which must exist) and why
+  it works. Titles are unique. A pick that fails its checks twice leaves the long video's review as it is,
+  with a note; the long video never waits on its shorts.
+- **Make**: when the long video stops for review, the job adds one short per moment (episode 1–3 under the
+  long video; plan: the idea, one `Short` section, the moment, and the narration of its scenes) and queues a
+  `write_script` job for each. Once per long video: a second ask is refused (409), and a short can't have
+  shorts (422).
+- **Write**: one section, from the moment: 2–4 scenes, 60–150 words in all (up to 60 s at 150 words a
+  minute), 10–60 words a scene, opening on the hook; the same facts, coverage check and spoken-form rules as
+  a long video. It is reviewed on its own Script tab, which shows the hook and why.
+- **Render**: a short's frame is `PORTRAIT` (`render/frame.py`, 1080×1920; §6, §7).
+- The topic page lists each long video's shorts under it; a short's header says "Short · 9:16 · from Ep N"
+  and links back. `video_count` counts the videos without a parent (a shorts-only topic's shorts count).
+- A topic can also be shorts only, with no long video at all (§2c).
 
 ## 4. Voiceover
 
@@ -168,48 +229,99 @@ Then the timings must run in order and lie within the clip, or the clip fails. W
 
 In the spike, Whisper's timings sat a median 40–55 ms (worst 393 ms) from Kokoro's: under two frames.
 
-## 6. Plan visuals
+## 6. Write scenes
 
 | | |
 |---|---|
-| In | `Scene[]`, `WordTiming[]`, render template catalogue |
-| Out | `VisualPlan` → per scene: template + `MediaCue[]` |
-| Runs | node `plan_visuals` (LLM, tool calling, thinking on) |
-| Tools | `search_library` (see Media Library below) |
+| In | approved `Scene[]` (narration, headline, section, suggested visual, claims), their current clips and word timings, the creator's note per scene |
+| Out | each scene's HyperFrames file (`scenes.visual_html`), the key it was written for, who wrote it and a sentence on what it shows; 3 stills per scene in S3 (`scenes/<hash of the file>/still-N.jpg`) |
+| Runs | job `write_scenes`, only from the Render tab's button (it uses Claude, so it never starts on its own); three scenes at a time |
+| Writers | `MODEL_VISUALS` (default `claude-code:claude-opus-5-5`), then `MODEL_VISUALS_FALLBACK` (default `anthropic:claude-opus-5-5`); the title card when neither can |
+| Cache | key = hash(narration + clip media key + where the voice starts in the scene): a scene whose key still matches is kept; the gap after a scene may change without a rewrite (its wrapper is resized when composed) |
+| Budget | the job's budget is the API price of the scenes to write ($0.40 each, ×1.5); Claude Code on its plan is priced at $0 |
 
-`MediaCue(asset_id, scene_id, at_word, role, duration?, volume?)`
-- `role`: `sfx` (audio hit), `overlay` (meme or image on top of the scene), `cutaway` (video replaces the scene visuals).
-- `at_word` anchors the cue to the narration. Compose converts it to seconds from the word timings,
-  so a cue stays in sync when the clip is re-synthesised.
-- The LLM can only use `asset_id`s that `search_library` returned. It never sees or writes file paths.
-- The planner sees past `asset_usages` for the topic, so it avoids repeating a meme across a series.
+The model designs each scene: it writes the scene's HTML, CSS and GSAP timeline, as a motion designer would.
+Zais gives it the frame and checks what comes back. The M8 template designs (title, points, code, flow,
+chart) looked like slides; a scene Claude wrote from the same narration acts it out (a token travels a graph
+and stops at a pause control, a payment API stays blocked until a reviewer approves).
+
+- The brief (`graph/prompts/scene_brief`): the scene's narration, headline, section, neighbours' headlines, the
+  suggested visual, its facts, its duration and every word's time in scene time, and the creator's direction.
+  The rules (`graph/prompts/write_scene`, the same for every scene so the API can cache them): show, don't
+  print; something moves at every moment; sync each thing to the word that names it; real code for the
+  library taught; the shared heading (`.kicker`, `.headline`, styled in `render/templates/index.html`); brand
+  colours only through the CSS variables; the frame (`render/frame.py`: for 16:9, x 96–1824, y 54–880,
+  captions below, the logo's corner top right, the heading at y 72 and the stage below y 220; for a short's
+  9:16, x 72–936, y 260–1300, one column, the heading at y 260 and the stage below y 480, clear of the phone
+  app's icons, buttons and title);
+  nothing moving across text and no two texts on top of each other mid-swap; and the HyperFrames contract.
+- Each scene is written in its own one-scene project (`compose_scene`): the scene from 0 s with its voice and
+  captions, so a writer checks and looks at it in scene time.
+- Claude Code (`render/claude_code_writer.py`) runs `claude -p` in that folder on the plan it is signed in with:
+  `ANTHROPIC_API_KEY` is taken out of its environment (with the key set, Claude Code bills the key). It runs
+  `--restricted` (no user settings, hooks, skills or MCP servers; file tools only inside the folder) with Bash
+  allowed only for `npx hyperframes@0.10.68 check` and `snapshot`, `--permission-mode dontAsk`, no session
+  saved, and a `--max-budget-usd` of 4 (at API prices) per scene. It writes the scene, runs the check, looks at
+  4 frames, fixes, up to 3 rounds. If it isn't installed or signed in, or the plan is out of usage, it is
+  skipped for the rest of the job.
+- The API writer (`render/model_writer.py`) makes one call (system: the rules; user: the brief) and returns the
+  file in an html block; it can't look at frames.
+- After either writes, the job checks the file: the scene contract (`check_scene`: one `<template>`, the root
+  and wrapper ids, the registered timeline, no `Math.random`/`Date`/timers/`repeat: -1`/network/images, ids
+  prefixed) and then HyperFrames' own check. Errors go back to the same writer once; then the next writer
+  tries; then the scene keeps its title card and the log says why. Raw colours and layout-check exemptions are
+  logged as warnings.
+- Rewrite with a note: the note is saved on the scene and given to its writer every time. A rewrite with a note
+  changes the scene as it is; without one, the scene is written afresh.
+- Measured on 6 scenes of episode 1 (Claude Opus 5.5):
+  - API, one call and fix rounds: 1.5 min a scene, about $0.35 a scene; 5 of 6 passed the check.
+  - Claude Code on a Pro plan: 4–6.5 min a scene (16 min for 6, three at a time), all 6 passed the check with
+    no warnings; $1.00–1.26 a scene at API prices, billed to the plan. Its scenes tell more of the story
+    (reviewer cards, a blocked payment API, a cursor that clicks Approve).
+- The render is slower than with templates: 583 s for a 3-minute draft (templates: 74 s).
+- Media cues from the library (`search_library`, `MediaCue` anchored to a word) come when the library is plugged
+  in; see Media Library below.
 
 ## 7. Compose, render, critic
 
 | | |
 |---|---|
-| In | `VisualPlan`, `VoiceClip[]`, `WordTiming[]` |
-| Out | `Render` (MP4 in S3), `CriticLog` |
-| Runs | `render_worker` (LLM and TTS not running) |
-| Cache | hash(composition) |
-| Cap | critic: 3 tries; records `stop_reason` |
+| In | the written scenes, their current clips and word timings, the video's render settings |
+| Out | `Render` row (MP4 at `renders/<key>.mp4` in S3) with its critic log and `stop_reason` |
+| Runs | job `render` (the LLM is unloaded first; the worker runs one job at a time) |
+| Cache | key = hash(composition files + clip and logo media keys + settings + backend version); a match reuses the MP4 |
+| Cap | critic: 3 tries; records why it stopped |
 
-- `render/renderer.py`: the `Renderer` interface. `hyperframes_backend.py` comes first, Remotion second.
-- Compose copies each cued library asset into the HyperFrames project's assets folder and emits
-  `<audio>` / `<img>` / `<video>` clips with `data-start` and duration taken from the cue. Captions come
-  from the word timings.
-- Compose rules (each one was a `check` warning in the spike):
-  - Every cued clip gets an explicit `data-duration` (the cue's, else ffprobe's). Without it the clip
-    stays live until the video ends and cues overlap.
-  - Caption groups: 3–5 words, break at sentence ends and pauses ≥ 150 ms. Clamp each group's end to
-    the next group's start, so one group is on screen at a time.
-  - Frame 0 shows the first scene (it is the thumbnail on social players), even when the voice starts later.
-  - Vendor GSAP into the project instead of loading it from a CDN, so render workers work offline.
-  - Gate every render on `npx hyperframes check --json` passing.
-- Critic: a vision model checks sampled frames. It may fix layout, or swap/drop a `MediaCue` (and say
-  why), and then the video re-renders.
-
----
+- The frame comes from the video's format (`render/frame.py`): 1920×1080 for a long video, 1080×1920 for a short
+  (the CLI's `portrait` preset; captions sit above the phone app's title, the wipe grid is 9×16). Every template
+  reads its size and places from it, and a portrait render has its own cache key.
+- `render/composition.py` writes a HyperFrames project: one sub-composition per scene, a pixel-grid wipe at each
+  section change, the voice clips, one captions composition, the brand (Building SaaS: #2a2a2a, #b3ee07,
+  Outfit and JetBrains Mono) and the video's logo. Clips and uploaded logos are named by media key, so the API
+  hashes a composition without downloading them and can tell whether the last render is current.
+- The logo (`render/logo.py`, picked on the Render tab): an uploaded logo (PNG, JPEG or WebP up to 5 MB, in
+  the `logos` table and at `logos/<sha256>.<ext>` in S3), the brand's built-in `</>` mark, or none. A video
+  that hasn't picked shows the default logo: the uploaded one marked default, else the mark. It sits top right
+  over every scene, fitted (`object-fit: contain`, right-aligned) into a box per size: 16:9 220×52, 280×72,
+  340×96; 9:16 200×48, 260×64, 320×80 (below the phone app's icons, above the heading). The scene writer
+  keeps the largest box clear. A scene's own project and stills have no logo, so changing it only makes the
+  render stale. Removing a logo sends its videos back to the default. A logo whose file can't be downloaded
+  is skipped: the video renders without it, the critic log says "Logo skipped", and the render shows as out
+  of date.
+- Each scene's file is what its writer wrote; compose only resizes its wrapper to the scene's place in the video.
+- Compose rules (each one was a `check` warning in the spike or in M8):
+  - Every clip gets an explicit `data-duration`; scene 1 starts at 0 s so frame 0 is never empty.
+  - Caption groups: 3–5 words, break at sentence ends and pauses ≥ 150 ms, one group on screen at a time;
+    the active word's colours switch at once (a fade passes through low-contrast frames).
+  - Code ligatures are off for the whole video (JetBrains Mono would draw `==` as one glyph).
+  - GSAP is vendored (`render/vendor/`), so a render needs no network. The CLI runs with telemetry and
+    update checks off.
+- Critic (no vision model yet): each try writes the project, runs `hyperframes check`, renders, then checks the
+  file with ffprobe and ffmpeg (length within 0.2 s, size and frame rate, no black stretch, no silence over
+  3 s, frame 0 not flat). Check errors in a scene's file go back to that scene's writer with the errors (the
+  same writers, in the same order, as writing it), the scene as it comes back is saved, and the try repeats;
+  errors outside the scenes stop the loop with their reason.
+- Remotion sits behind the same `Renderer` interface later; the settings show it as not set up yet.
 
 ## Media Library
 

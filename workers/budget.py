@@ -17,6 +17,13 @@ class Price:
 PRICES: dict[str, Price] = {
     # Keys are the `provider:model` names from config (MODEL_ANALYZE, ...).
     "ollama:qwen3:8b": Price(input=0, output=0),  # local
+    # Claude, list prices; output includes thinking tokens.
+    "anthropic:claude-opus-5-5": Price(input=4.00, output=20.00),
+    "anthropic:claude-sonnet-5-5": Price(input=2.00, output=10.00),
+    "anthropic:claude-haiku-5-5": Price(input=0.10, output=0.50),  # prompts up to 100K tokens
+    # Claude Code on its signed-in plan: the plan's usage, not a bill per token.
+    "claude-code:claude-opus-5-5": Price(input=0, output=0),
+    "claude-code:claude-sonnet-5-5": Price(input=0, output=0),
     # Used by the dummy jobs until real nodes land, priced like a mid-size cloud model.
     "demo-cloud": Price(input=3.00, output=15.00),
 }
@@ -27,6 +34,16 @@ class Usage:
     model: str
     input_tokens: int
     output_tokens: int
+
+    @classmethod
+    def by_model(cls, usages: Sequence[TokenUsage]) -> list["Usage"]:
+        """Tokens added up per model, for a step that used more than one."""
+        models = dict.fromkeys(usage.model for usage in usages)
+        return [
+            total
+            for model in models
+            if (total := cls.total([u for u in usages if u.model == model])) is not None
+        ]
 
     @classmethod
     def total(cls, usages: Sequence[TokenUsage]) -> "Usage | None":

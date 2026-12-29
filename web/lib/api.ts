@@ -24,6 +24,9 @@ export type ResearchFact = Schemas["ResearchFact"];
 export type ResearchSource = Schemas["ResearchSource"];
 export type Verdict = Schemas["Verdict"];
 export type VideoDetail = Schemas["VideoDetail"];
+export type VideoFormat = Schemas["VideoFormat"];
+export type VideoRef = Schemas["VideoRef"];
+export type ShortMoment = Schemas["ShortMoment"];
 export type ScriptView = Schemas["ScriptView"];
 export type SceneOut = Schemas["SceneOut"];
 export type SceneEdit = Schemas["SceneEdit"];
@@ -34,10 +37,21 @@ export type VoiceScene = Schemas["VoiceScene"];
 export type ClipOut = Schemas["ClipOut"];
 export type VoiceSettings = Schemas["VoiceSettings"];
 export type WordTiming = Schemas["WordTiming"];
+export type RenderView = Schemas["RenderView"];
+export type RenderScene = Schemas["RenderScene"];
+export type RenderOut = Schemas["RenderOut"];
+export type RenderSettings = Schemas["RenderSettings"];
+export type LogoOut = Schemas["LogoOut"];
+export type ShownLogo = Schemas["ShownLogo"];
+export type LogoBox = Schemas["LogoBox"];
+/** The brand's built-in mark, which videos show until a logo is the default. */
+export const BRAND_MARK_URL = `${API_URL}/logos/mark`;
+export type VisualState = RenderScene["visual_state"];
 /** The single-video-or-series call and the scored rubric behind it. */
 export type TopicDecision = Schemas["TopicDecision"];
 export type DecisionSignal = Schemas["DecisionSignal"];
 export type JobDetail = Schemas["JobDetail"];
+export type JobSummary = Schemas["JobSummary"];
 export type JobEventRecord = Schemas["JobEventRecord"];
 /** Anything a job sends while it runs; `type` says which. */
 export type JobEvent = JobEventRecord["event"];
@@ -102,6 +116,15 @@ export function getScript(videoId: string): Promise<Loaded<ScriptView>> {
 export function getVoiceover(videoId: string): Promise<Loaded<VoiceoverView>> {
   return load(() =>
     api.GET("/videos/{video_id}/voiceover", {
+      params: { path: { video_id: videoId } },
+      cache: "no-store",
+    })
+  );
+}
+
+export function getRender(videoId: string): Promise<Loaded<RenderView>> {
+  return load(() =>
+    api.GET("/videos/{video_id}/render", {
       params: { path: { video_id: videoId } },
       cache: "no-store",
     })

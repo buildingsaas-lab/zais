@@ -5,19 +5,37 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.db.models import SceneVisual, TopicFormat
+from api.db.models import SceneVisual, TopicFormat, VideoFormat
 from api.schemas.jobs import JobSummary
 from api.schemas.topics import VideoPlan
 from api.status import Status
 
 
 class VideoStages(BaseModel):
-    """Where each stage of the video is. The script and voiceover run for real so far (M7)."""
+    """Where each stage of the video is. The script, voiceover and render run for real (M8)."""
 
     script: Status
     voice: Status = Status.NOT_STARTED
     render: Status = Status.NOT_STARTED
     repurpose: Status = Status.NOT_STARTED
+
+
+class VideoRef(BaseModel):
+    """Another video, named: a short's long video, or one of a long video's shorts."""
+
+    id: uuid.UUID
+    episode: int
+    title: str
+
+
+class ShortMoment(BaseModel):
+    """What a short was planned as: the moment of its long video's script it was picked for
+    (`scenes`), or, for a stand-alone short of a shorts-only topic, its idea alone (no scenes)."""
+
+    hook: str
+    idea: str
+    why: str
+    scenes: list[int] = Field(default_factory=list)
 
 
 class VideoDetail(BaseModel):
@@ -29,6 +47,19 @@ class VideoDetail(BaseModel):
     title: str
     plan: VideoPlan | None
     stages: VideoStages
+    format: VideoFormat = VideoFormat.LONG
+    # A short: the long video it comes from (none for a stand-alone short), and what it was
+    # planned as.
+    parent: VideoRef | None = None
+    short: ShortMoment | None = None
+    # A long video: its shorts, in order.
+    shorts: list[VideoRef] = Field(default_factory=list)
+
+
+class WriteScript(BaseModel):
+    """How to write a video's script. `shorts`: also pick up to 3 moments for 9:16 shorts."""
+
+    shorts: bool = False
 
 
 class ClaimOut(BaseModel):

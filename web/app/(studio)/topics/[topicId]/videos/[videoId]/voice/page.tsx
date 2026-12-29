@@ -7,6 +7,7 @@ import {
   loadVideo,
   type VideoPage,
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/load-video";
+import { JobProgress } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/job-progress";
 import { StageEmpty } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/stage-empty";
 import {
   VideoHeader,
@@ -18,7 +19,6 @@ import {
   type PanelScene,
   VoicePanel,
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/voice/voice-panel";
-import { VoiceProgress } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/voice/voice-progress";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -87,7 +87,7 @@ async function LiveVoice({ page }: { page: VideoPage }) {
         actions={actions}
       />
       {watched && (
-        <VoiceProgress job={watched} {...(view.script_approved ? MAKING : FINISHING_SCRIPT)} />
+        <JobProgress job={watched} {...(view.script_approved ? MAKING : FINISHING_SCRIPT)} />
       )}
       {!view.script_approved && !watched && (
         <StageEmpty

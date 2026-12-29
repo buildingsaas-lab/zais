@@ -1,0 +1,55 @@
+<template>
+  <!-- Captions: 3 to 5 words at a time, the spoken word on an accent block (registry:
+       caption-highlight). One group on screen at a time. Expects: width, height, duration,
+       markup, beats; the frame's --captions-* variables place them. -->
+  <style>
+    #root { position: absolute; inset: 0; pointer-events: none; }
+    #captions-wrap .group {
+      position: absolute; left: var(--captions-left); right: var(--captions-right);
+      bottom: var(--captions-bottom);
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px;
+      opacity: 0; visibility: hidden; overflow: visible;
+    }
+    #captions-wrap .word {
+      position: relative; display: inline-block; padding: 4px 12px 8px;
+      font-weight: 700; font-size: var(--caption-size); line-height: 1.1; color: var(--text);
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    #captions-wrap .word .block {
+      position: absolute; inset: 0; background: var(--accent); border-radius: 6px;
+      opacity: 0; transform-origin: 50% 50%; z-index: 0;
+    }
+    #captions-wrap .word .text { position: relative; z-index: 1; }
+  </style>
+  <div id="root" data-composition-id="captions" data-width="{{width}}" data-height="{{height}}">
+    <div id="captions-wrap" class="clip" data-start="0" data-duration="{{duration}}">
+{{markup}}
+    </div>
+  </div>
+  <script>
+    (function () {
+      const BEATS = {{beats}};
+      const tl = gsap.timeline({ paused: true });
+      BEATS.groups.forEach(function (group, g) {
+        const el = document.getElementById("cap-" + g);
+        tl.set(el, { visibility: "visible" }, group.start);
+        tl.fromTo(el, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.12, ease: "power2.out" }, group.start);
+        group.words.forEach(function (word, w) {
+          const block = document.querySelector("#cap-" + g + "-" + w + " .block");
+          const text = document.querySelector("#cap-" + g + "-" + w + " .text");
+          // Colours switch at once: a fading block under fading text would pass through
+          // low-contrast frames. Only the block's size moves, and it always covers the word.
+          tl.set(block, { opacity: 1 }, word.start);
+          tl.set(text, { color: BEATS.ink }, word.start);
+          tl.fromTo(block, { scaleX: 0.94, scaleY: 0.86 }, { scaleX: 1, scaleY: 1, duration: 0.1, ease: "back.out(2)" }, word.start);
+          tl.set(block, { opacity: 0 }, word.end);
+          tl.set(text, { color: BEATS.text }, word.end);
+        });
+        // A hard stop, so a stale group can't stay on screen.
+        tl.to(el, { opacity: 0, duration: 0.08, ease: "power2.in" }, group.end - 0.08);
+        tl.set(el, { opacity: 0, visibility: "hidden" }, group.end);
+      });
+      window.__timelines["captions"] = tl;
+    })();
+  </script>
+</template>

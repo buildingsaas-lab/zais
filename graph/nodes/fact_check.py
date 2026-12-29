@@ -5,6 +5,7 @@ from langgraph.runtime import Runtime
 from api.schemas.jobs import LogEvent, StepEvent
 from api.status import Status
 from graph.nodes.checking import check_facts
+from graph.nodes.plan_shorts import plan_step
 from graph.state import GraphContext, TopicState, TopicUpdate
 
 # The fact check runs at most this many rounds: round 1 here, round 2 in recheck_flagged.
@@ -41,5 +42,6 @@ async def fact_check(state: TopicState, runtime: Runtime[GraphContext]) -> Topic
 
 
 def after_fact_check(state: TopicState) -> str:
-    """Flagged facts get a second round; otherwise go straight to the episode plan."""
-    return "recheck_flagged" if flagged(state) else "plan_episodes"
+    """Flagged facts get a second round; otherwise go straight to the plan (episodes, or shorts
+    for a shorts-only topic)."""
+    return "recheck_flagged" if flagged(state) else plan_step(state)

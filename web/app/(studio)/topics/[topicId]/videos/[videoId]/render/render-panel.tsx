@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { Play } from "lucide-react";
 import { useId, useState } from "react";
 
-import { StatusBadge, StatusDot } from "@/components/status";
+import { CriticLog } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/render/critic-log";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -16,27 +16,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { JobDetail } from "@/lib/api";
 import { formatClock, formatTimestamp, sceneNumber } from "@/lib/format";
-import { useJobEvents } from "@/lib/job-events";
 import { VISUALS } from "@/lib/mock";
 import { FRAME_RATES, RENDER_ENGINES, RESOLUTIONS, type TimelineScene } from "@/lib/mock-media";
-import { criticFromEvents, type RenderCritic } from "@/lib/render-critic";
+import type { RenderCritic } from "@/lib/render-critic";
 
 /**
- * Preview, scene timeline and word timings, plus render settings and the critic log.
- * The preview is a placeholder frame; clicking a scene moves the playhead to it. With a render
- * `job`, the critic log follows that job live; otherwise it shows the mock `render`.
+ * A sample video's render screen, from the mock data: preview, scene timeline and word timings,
+ * plus render settings and the critic log. The preview is a placeholder frame; clicking a scene
+ * moves the playhead to it.
  */
-export function RenderPanel({
-  timeline,
-  render,
-  job,
-}: {
-  timeline: TimelineScene[];
-  render: RenderCritic;
-  job?: JobDetail;
-}) {
+export function RenderPanel({ timeline, render }: { timeline: TimelineScene[]; render: RenderCritic }) {
   const [selectedId, setSelectedId] = useState(
     timeline.find((entry) => entry.scene.position === render.scenePosition)?.scene.id ??
       timeline[0].scene.id
@@ -138,7 +128,7 @@ export function RenderPanel({
 
       <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
         <RenderSettings />
-        {job ? <LiveCriticLog key={job.id} job={job} /> : <CriticLog render={render} />}
+        <CriticLog render={render} />
       </div>
     </div>
   );
@@ -202,44 +192,6 @@ function RenderSettings() {
         <CardDescription className="text-xs">
           Voiceover: Kokoro · af_heart (draft). Switch to your clone on the Voiceover tab.
         </CardDescription>
-      </CardContent>
-    </Card>
-  );
-}
-
-function criticBadge(render: RenderCritic): string {
-  const tries = `try ${render.attempt} of ${render.maxAttempts}`;
-  if (render.status === "not_started") return "Queued";
-  if (render.status === "done") return `Passed on ${tries}`;
-  if (render.status === "failed") return `Stopped on ${tries}`;
-  return render.scenePosition ? `Scene ${sceneNumber(render.scenePosition)} · ${tries}` : tries;
-}
-
-function LiveCriticLog({ job }: { job: JobDetail }) {
-  return <CriticLog render={criticFromEvents(useJobEvents(job))} />;
-}
-
-function CriticLog({ render }: { render: RenderCritic }) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="text-base font-semibold">
-          <h2>Render critic</h2>
-        </CardTitle>
-        <StatusBadge status={render.status}>{criticBadge(render)}</StatusBadge>
-      </CardHeader>
-      <CardContent>
-        <ol className="flex flex-col gap-3">
-          {render.log.map((entry, index) => (
-            <li key={`${index}-${entry.title}`} className="flex items-start gap-2.5">
-              <StatusDot status={entry.status} className="mt-1.5" />
-              <div>
-                <p className="font-medium">{entry.title}</p>
-                <p className="text-[13px] leading-normal text-muted-foreground">{entry.detail}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
       </CardContent>
     </Card>
   );

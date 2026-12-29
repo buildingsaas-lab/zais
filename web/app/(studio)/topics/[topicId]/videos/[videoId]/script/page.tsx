@@ -12,7 +12,10 @@ import {
   type EditorScene,
   ScriptEditor,
 } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/script/script-editor";
-import { ScriptReview } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/script/script-review";
+import {
+  ScriptReview,
+  type VideoKind,
+} from "@/app/(studio)/topics/[topicId]/videos/[videoId]/script/script-review";
 import {
   VideoHeader,
   videoSummary,
@@ -21,7 +24,7 @@ import { VideoSkeleton } from "@/app/(studio)/topics/[topicId]/videos/[videoId]/
 import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getJob, getScript, type ScriptView } from "@/lib/api";
+import { getJob, getScript, type ScriptView, type ShortMoment } from "@/lib/api";
 import { countWords, formatMinutes, readingSeconds } from "@/lib/format";
 import { getTopic, type MockScene, scripts, videoParams } from "@/lib/mock";
 import { videoHref } from "@/lib/video-progress";
@@ -71,20 +74,72 @@ async function LiveScript({ page }: { page: VideoPage }) {
         topic={topic}
         video={video}
         stage="script"
-        summary={liveSummary(view)}
+        summary={liveSummary(view, video.short ? (video.short.parent ? "short" : "stand-alone") : "long")}
         actions={actions}
       />
-      <ScriptReview script={view} job={job ?? null} />
+      {video.short?.moment && (
+        <ShortMomentCard moment={video.short.moment} standsAlone={!video.short.parent} />
+      )}
+      <ScriptReview script={view} job={job ?? null} kind={videoKind(video)} />
     </>
   );
 }
 
-function liveSummary(script: ScriptView): string {
-  if (script.status === "running") return "Writing the script · uses the topic's shared research pack";
-  if (script.scenes.length === 0) return "No script yet · uses the topic's shared research pack";
+function videoKind(video: VideoPage["video"]): VideoKind {
+  if (video.short) return video.short.parent ? "short" : "stand-alone-short";
+  return (video.shorts ?? []).length > 0 ? "long-with-shorts" : "long";
+}
+
+/** What a short tells: the hook it opens on, why it works, and where it comes from: a moment
+ * of its long video, or (a shorts-only topic's short) one idea from the research pack. */
+function ShortMomentCard({ moment, standsAlone }: { moment: ShortMoment; standsAlone: boolean }) {
+  const scenes = moment.scenes ?? [];
+  const from = scenes.length === 1 ? "scene" : "scenes";
+  return (
+    <Card className="max-w-xl">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">
+          <h2>{standsAlone ? "The idea" : "The moment"}</h2>
+        </CardTitle>
+        <CardDescription>
+          {standsAlone
+            ? "Stands on its own, from the topic's checked facts · written for 9:16, up to 60 s"
+            : `From the long video's ${from} ${scenes.join(", ")} · written for 9:16, up to 60 s`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-2 text-sm sm:grid-cols-[6rem_1fr]">
+          <dt className="text-muted-foreground">Hook</dt>
+          <dd className="font-medium">{moment.hook}</dd>
+          {standsAlone && (
+            <>
+              <dt className="text-muted-foreground">Idea</dt>
+              <dd>{moment.idea}</dd>
+            </>
+          )}
+          <dt className="text-muted-foreground">Why it works</dt>
+          <dd>{moment.why}</dd>
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+const SOURCES = {
+  long: "uses the topic's shared research pack",
+  short: "from its long video's moment",
+  "stand-alone": "from the topic's research pack",
+} as const;
+
+function liveSummary(script: ScriptView, kind: keyof typeof SOURCES): string {
+  const isShort = kind !== "long";
+  const source = SOURCES[kind];
+  if (script.status === "running") return `Writing the script · ${source}`;
+  if (script.scenes.length === 0) return `No script yet · ${source}`;
   const words = script.scenes.reduce((total, scene) => total + countWords(scene.narration), 0);
   const seconds = readingSeconds(words);
-  return `${script.scenes.length} scenes · ${formatMinutes(seconds)} · ${words} words · uses the topic's shared research pack`;
+  const length = isShort ? `${seconds} s` : formatMinutes(seconds);
+  return `${script.scenes.length} scenes · ${length} · ${words} words · ${source}`;
 }
 
 /** A sample video from the mock data: edits stay in the page. */

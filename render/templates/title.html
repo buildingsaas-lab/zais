@@ -1,0 +1,69 @@
+<template>
+  <!-- Title card: the headline decodes letter by letter (registry: matrix-decode).
+       Expects: id, width, height, duration, markup, beats; the frame's --title-* variables
+       place it. -->
+  <style>
+    #root { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
+    #{{id}}-wrap { position: absolute; inset: 0; }
+    #{{id}}-center {
+      position: absolute; left: var(--title-side); right: var(--title-side);
+      top: var(--title-top); bottom: var(--title-bottom);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+    }
+    #{{id}}-barcode {
+      width: 380px; height: 30px;
+      background: repeating-linear-gradient(90deg, var(--text) 0 3px, transparent 3px 6px,
+        var(--text) 6px 7px, transparent 7px 11px);
+      transform-origin: 0% 50%;
+    }
+    #{{id}}-section {
+      font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted); text-align: center;
+    }
+    #{{id}}-title {
+      font-weight: 900; font-size: var(--title-size); line-height: 1.05;
+      letter-spacing: -0.03em; text-align: center; max-width: var(--title-max);
+    }
+    #{{id}}-title .word { display: inline-block; white-space: nowrap; position: relative; }
+    #{{id}}-title .ch { display: inline-block; position: relative; }
+    #{{id}}-title .glyph { position: absolute; left: 0; top: 0; opacity: 0; color: var(--accent); }
+  </style>
+  <div id="root" data-composition-id="{{id}}" data-width="{{width}}" data-height="{{height}}">
+    <div id="{{id}}-wrap" class="clip" data-start="0" data-duration="{{duration}}">
+{{markup}}
+    </div>
+  </div>
+  <script>
+    (function () {
+      const ID = "{{id}}";
+      const BEATS = {{beats}};
+      const S = "#" + ID + "-wrap ";
+      const tl = gsap.timeline({ paused: true });
+      const chars = Array.from(document.querySelectorAll(S + ".ch"));
+
+      tl.fromTo(S + "#" + ID + "-barcode", { scaleX: BEATS.instant ? 1 : 0 },
+        { scaleX: 1, duration: 0.5, ease: "power3.out" }, 0.05);
+      tl.fromTo(S + "#" + ID + "-section", { opacity: BEATS.instant ? 1 : 0, y: BEATS.instant ? 0 : 16 },
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.15);
+
+      // Each letter shows two scrambled glyphs, then itself, left to right.
+      chars.forEach(function (ch, i) {
+        const final = ch.querySelector(".final");
+        const glyphs = ch.querySelectorAll(".glyph");
+        if (BEATS.instant) return;
+        const at = 0.2 + i * 0.028;
+        tl.set(final, { opacity: 0 }, 0);
+        glyphs.forEach(function (glyph, k) {
+          tl.set(glyph, { opacity: 1 }, at + k * 0.05);
+          tl.set(glyph, { opacity: 0 }, at + (k + 1) * 0.05);
+        });
+        tl.set(final, { opacity: 1 }, at + glyphs.length * 0.05);
+      });
+
+      tl.fromTo(S + "#" + ID + "-center", { scale: 1 },
+        { scale: 1.035, duration: Math.max({{duration}} - 0.1, 0.1), ease: "none" }, 0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["{{id}}"] = tl;
+    })();
+  </script>
+</template>

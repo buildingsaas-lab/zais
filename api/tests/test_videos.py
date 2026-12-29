@@ -173,3 +173,126 @@ def test_changes_cannot_be_requested_past_the_limit(
 
     assert response.status_code == 409
     assert "already requested 2 times" in response.json()["detail"]
+
+
+def add_short(db: psycopg.Connection, video_id: str, episode: int = 1) -> str:
+    """A short made from the video, for the moment of its scene 1."""
+    plan = {
+        "outcomes": ["Pause a graph"],
+        "outline": ["Short"],
+        "short": {
+            "title": "Pause in one line",
+            "hook": "Your agent just paid the wrong invoice.",
+            "idea": "interrupt pauses the graph",
+            "scenes": [1],
+            "why": "A risk and its fix",
+        },
+        "excerpt": ["Old words."],
+    }
+    (short_id,) = (
+        db.execute(
+            "INSERT INTO videos (topic_id, parent_id, format, episode, title, plan) "
+            "SELECT topic_id, id, 'short', %s, 'Pause in one line', %s FROM videos WHERE id = %s "
+            "RETURNING id",
+            (episode, json.dumps(plan), video_id),
+        ).fetchone()
+        or ()
+    )
+    return str(short_id)
+
+
+def test_writing_a_script_can_ask_for_shorts(client: TestClient, db: psycopg.Connection) -> None:
+    video_id = add_video(db)
+
+    started = client.post(f"/videos/{video_id}/script", json={"shorts": True})
+
+    assert started.status_code == 202
+    (params,) = (
+        db.execute("SELECT params FROM jobs WHERE video_id = %s", (video_id,)).fetchone() or ()
+    )
+    assert params == {"shorts": True}
+
+
+def test_a_short_cannot_ask_for_shorts_and_a_video_gets_them_once(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    video_id = add_video(db)
+    short_id = add_short(db, video_id)
+
+    for_short = client.post(f"/videos/{short_id}/script", json={"shorts": True})
+    again = client.post(f"/videos/{video_id}/script", json={"shorts": True})
+
+    assert for_short.status_code == 422
+    assert (
+        again.status_code == 409 and again.json()["detail"] == "This video has its shorts already"
+    )
+
+
+def test_a_short_names_its_long_video_and_its_moment(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    video_id = add_video(db)
+    short_id = add_short(db, video_id)
+
+    short = client.get(f"/videos/{short_id}").json()
+    long = client.get(f"/videos/{video_id}").json()
+
+    assert (short["format"], short["parent"]["id"], short["parent"]["episode"]) == (
+        "short",
+        video_id,
+        2,
+    )
+    assert short["short"]["hook"] == "Your agent just paid the wrong invoice."
+    assert (long["format"], [s["id"] for s in long["shorts"]], long["short"]) == (
+        "long",
+        [short_id],
+        None,
+    )
+
+
+def test_a_topic_lists_shorts_under_their_long_video(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    video_id = add_video(db)
+    short_id = add_short(db, video_id)
+    (topic_id,) = (
+        db.execute("SELECT topic_id FROM videos WHERE id = %s", (video_id,)).fetchone() or ()
+    )
+
+    topic = client.get(f"/topics/{topic_id}").json()
+    listed = next(t for t in client.get("/topics").json() if t["id"] == str(topic_id))
+
+    assert [v["id"] for v in topic["videos"]] == [video_id]
+    assert [(s["id"], s["format"], s["episode"]) for s in topic["videos"][0]["shorts"]] == [
+        (short_id, "short", 1)
+    ]
+    assert listed["video_count"] == 1
+
+
+def test_a_stand_alone_short_has_no_long_video_and_no_moment_scenes(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    (topic_id,) = (
+        db.execute(
+            "INSERT INTO topics (title, format, shorts_only) VALUES ('LangGraph', 'shorts', true) "
+            "RETURNING id"
+        ).fetchone()
+        or ()
+    )
+    idea = {"title": "Pause", "hook": "Hook.", "idea": "The idea", "why": "It lands"}
+    plan = {"outcomes": ["The idea"], "outline": ["Short"], "short": idea}
+    (short_id,) = (
+        db.execute(
+            "INSERT INTO videos (topic_id, format, episode, title, plan) "
+            "VALUES (%s, 'short', 1, 'Pause', %s) RETURNING id",
+            (topic_id, json.dumps(plan)),
+        ).fetchone()
+        or ()
+    )
+
+    short = client.get(f"/videos/{short_id}").json()
+    for_short = client.post(f"/videos/{short_id}/script", json={"shorts": True})
+
+    assert (short["format"], short["topic_format"], short["parent"]) == ("short", "shorts", None)
+    assert (short["short"]["hook"], short["short"]["scenes"]) == ("Hook.", [])
+    assert for_short.status_code == 422  # a short never makes shorts

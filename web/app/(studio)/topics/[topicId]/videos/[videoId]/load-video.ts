@@ -1,13 +1,29 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
-import { getVideo as getApiVideo, type Status, type TopicFormat } from "@/lib/api";
+import {
+  getVideo as getApiVideo,
+  type ShortMoment,
+  type Status,
+  type TopicFormat,
+  type VideoRef,
+} from "@/lib/api";
 import { getVideo as getSampleVideo, type Stage } from "@/lib/mock";
 
 /** What every video page needs, whether the video is a sample or comes from the API. */
 export type VideoPage = {
   topic: { id: string; title: string; format: TopicFormat };
-  video: { id: string; episode: number; title: string; stages: Record<Stage, Status> };
+  video: {
+    id: string;
+    episode: number;
+    title: string;
+    stages: Record<Stage, Status>;
+    /** A short: the long video it was made from (none for a shorts-only topic's short), and
+     * what it was planned as. */
+    short?: { parent: VideoRef | null; moment: ShortMoment | null };
+    /** A long video's shorts. */
+    shorts?: VideoRef[];
+  };
   isSample: boolean;
 };
 
@@ -27,7 +43,15 @@ export async function loadVideo(
   const video = found.data;
   return {
     topic: { id: video.topic_id, title: video.topic_title, format: video.topic_format ?? "single" },
-    video: { id: video.id, episode: video.episode, title: video.title, stages: video.stages },
+    video: {
+      id: video.id,
+      episode: video.episode,
+      title: video.title,
+      stages: video.stages,
+      short:
+        video.format === "short" ? { parent: video.parent ?? null, moment: video.short ?? null } : undefined,
+      shorts: video.shorts ?? [],
+    },
     isSample: false,
   };
 }

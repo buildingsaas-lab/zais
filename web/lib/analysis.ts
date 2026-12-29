@@ -21,6 +21,18 @@ export const ANALYSIS_STEPS = [
 
 export type AnalysisStep = (typeof ANALYSIS_STEPS)[number]["key"];
 
+/** A shorts-only topic's last step: its shorts are planned instead of episodes. */
+const SHORTS_PLAN = {
+  key: "plan",
+  title: "Shorts plan",
+  description: "Title, hook and one idea for each of up to 3 shorts",
+} as const;
+
+/** The steps the Analyzing screen lists, for a topic of long videos or of shorts only. */
+export function analysisSteps(shortsOnly: boolean) {
+  return shortsOnly ? ANALYSIS_STEPS.map((step) => (step.key === "plan" ? SHORTS_PLAN : step)) : ANALYSIS_STEPS;
+}
+
 type EventOf<T extends JobEvent["type"]> = Extract<JobEvent, { type: T }>;
 
 export type AnalysisState = {

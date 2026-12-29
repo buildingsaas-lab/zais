@@ -32,6 +32,8 @@ STATE_TYPES = [
         schemas.ScriptFact,
         schemas.SceneClaim,
         schemas.ScriptScene,
+        schemas.ShortIdea,
+        schemas.ShortPlan,
     )
 ]
 

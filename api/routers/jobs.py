@@ -2,14 +2,13 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from api.db.models import JobKind
 from api.deps import RedisClient, Session
-from api.jobs import cancel_job, get_job, job_detail, resume_job, start_job
-from api.schemas.jobs import JobDetail, JobResume, RenderDemoCreate
+from api.jobs import cancel_job, get_job, job_detail, resume_job
+from api.schemas.jobs import JobDetail, JobResume
 from workers import events
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -66,17 +65,4 @@ async def resume(
     """Continue a job that paused over budget, with a higher budget."""
     job = await get_job(session, job_id)
     await resume_job(session, redis, job, body.budget_usd)
-    return await job_detail(redis, job)
-
-
-@router.post("/render-demo", status_code=status.HTTP_201_CREATED)
-async def start_render_demo(
-    body: RenderDemoCreate, request: Request, session: Session, redis: RedisClient
-) -> JobDetail:
-    """Start a dummy render job for the Render screen's critic log. Replaced by real renders
-    (`POST /videos/{id}/renders`) in M8, once videos live in the database."""
-    budget = request.app.state.settings.job_budget_usd
-    job = await start_job(
-        session, redis, JobKind.RENDER, budget, params={"scene_position": body.scene_position}
-    )
     return await job_detail(redis, job)

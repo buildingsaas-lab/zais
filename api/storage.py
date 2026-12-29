@@ -1,8 +1,9 @@
-"""The media store: voiceover clips now, renders and library media later. S3, served by RustFS
-locally. Objects are named by what they hold (e.g. `clips/<cache key>.wav`), so writing the same
-thing twice is harmless."""
+"""The media store: voiceover clips, renders and logos now, library media later. S3, served by
+RustFS locally. Objects are named by what they hold (e.g. `clips/<cache key>.wav`), so writing the
+same thing twice is harmless."""
 
 import asyncio
+from pathlib import Path
 from typing import Protocol
 
 import boto3
@@ -17,8 +18,20 @@ LINK_SECONDS = 3600
 class MediaStore(Protocol):
     async def put(self, key: str, data: bytes, content_type: str) -> None: ...
 
+    async def put_file(self, key: str, path: Path, content_type: str) -> None:
+        """Upload a file in parts, without reading it into memory (a render is large)."""
+        ...
+
+    async def get(self, key: str, path: Path) -> None:
+        """Download an object into a file."""
+        ...
+
     def link(self, key: str) -> str:
         """A URL the browser can play or download the object from, for a limited time."""
+        ...
+
+    async def delete(self, key: str) -> None:
+        """Remove an object; one that isn't there is fine."""
         ...
 
 
@@ -50,6 +63,21 @@ class S3Store:
             Body=data,
             ContentType=content_type,
         )
+
+    async def put_file(self, key: str, path: Path, content_type: str) -> None:
+        await asyncio.to_thread(
+            self._client.upload_file,
+            str(path),
+            self.bucket,
+            key,
+            ExtraArgs={"ContentType": content_type},
+        )
+
+    async def get(self, key: str, path: Path) -> None:
+        await asyncio.to_thread(self._client.download_file, self.bucket, key, str(path))
+
+    async def delete(self, key: str) -> None:
+        await asyncio.to_thread(self._client.delete_object, Bucket=self.bucket, Key=key)
 
     def link(self, key: str) -> str:
         # Signed locally, no request: cheap enough to make for every clip on every page view.

@@ -2,6 +2,7 @@
 
 import hashlib
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -13,6 +14,7 @@ from api.db.models import Clip, Job, JobKind, Scene, Topic, Video, VoiceProvider
 from api.jobs import start_job
 from api.status import Status
 from graph.tests.fakes import ScriptedModels
+from render.tests.fakes import FakeRenderer
 from research.tests.fakes import FakeResearch
 from voice.tests.fakes import FakeVoice
 from workers import events, runner
@@ -52,7 +54,7 @@ def store() -> MemoryStore:
 
 
 @pytest.fixture
-def services(voice: FakeVoice, store: MemoryStore) -> Services:
+def services(voice: FakeVoice, store: MemoryStore, tmp_path: Path) -> Services:
     return Services(
         checkpointer=None,  # type: ignore[arg-type]  # the voiceover runs no graph
         models=ScriptedModels([]),
@@ -60,6 +62,8 @@ def services(voice: FakeVoice, store: MemoryStore) -> Services:
         media=store,
         voices={VoiceProvider.KOKORO: voice},
         transcriber=voice,
+        renderer=FakeRenderer(),
+        work_dir=tmp_path,
     )
 
 

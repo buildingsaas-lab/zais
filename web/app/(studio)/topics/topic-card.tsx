@@ -41,17 +41,21 @@ export function sampleCard(topic: MockTopic): TopicCardData {
 }
 
 export function savedCard(topic: TopicSummary): TopicCardData {
-  const badge = { series: "Series", single: "Single" } as const;
+  const badge = { series: "Series", single: "Single", shorts: "Shorts only" } as const;
   return {
     id: topic.id,
     title: topic.title,
     subtitle: `Created ${createdDate.format(new Date(topic.created_at))}`,
     badge: topic.format ? badge[topic.format] : "Analyzing",
     videos: [],
-    emptyNote: topic.format
-      ? "Analyzed · videos arrive with the episode plan"
-      : "Deciding single video or series",
+    emptyNote: emptyNote(topic),
   };
+}
+
+function emptyNote(topic: TopicSummary): string {
+  if (topic.format === "shorts") return `Analyzed · ${topic.video_count} shorts planned`;
+  if (topic.format) return "Analyzed · videos arrive with the episode plan";
+  return topic.shorts_only ? "Researching for shorts" : "Deciding single video or series";
 }
 
 export function TopicCard({ topic }: { topic: TopicCardData }) {

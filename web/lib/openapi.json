@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "Body_upload_logo_logos_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_logo_logos_post",
+        "type": "object"
+      },
       "ClaimOut": {
         "properties": {
           "source_id": {
@@ -122,8 +137,30 @@
         "title": "ClipOut",
         "type": "object"
       },
+      "CriticEntry": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "title"
+        ],
+        "title": "CriticEntry",
+        "type": "object"
+      },
       "DecisionEvent": {
-        "description": "Single video or series, and why.",
+        "description": "Single video or series, and why; or shorts only, as the person asked.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -133,7 +170,8 @@
           "format": {
             "enum": [
               "single",
-              "series"
+              "series",
+              "shorts"
             ],
             "title": "Format",
             "type": "string"
@@ -195,6 +233,28 @@
           "score"
         ],
         "title": "DecisionSignal",
+        "type": "object"
+      },
+      "DefaultLogo": {
+        "description": "The logo videos show when they haven't picked one; null for the brand's mark.",
+        "properties": {
+          "logo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          }
+        },
+        "required": [
+          "logo_id"
+        ],
+        "title": "DefaultLogo",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -427,6 +487,7 @@
           "analyze_topic",
           "write_script",
           "voiceover",
+          "write_scenes",
           "render"
         ],
         "title": "JobKind",
@@ -675,6 +736,80 @@
         "title": "LogEvent",
         "type": "object"
       },
+      "LogoBox": {
+        "description": "Where the logo goes at the video's logo size, in px of the frame: a box at `top` and\n`right`, which the logo fits inside against its top-right corner.",
+        "properties": {
+          "frame_height": {
+            "title": "Frame Height",
+            "type": "integer"
+          },
+          "frame_width": {
+            "title": "Frame Width",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "top": {
+            "title": "Top",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame_width",
+          "frame_height",
+          "top",
+          "right",
+          "width",
+          "height"
+        ],
+        "title": "LogoBox",
+        "type": "object"
+      },
+      "LogoOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "is_default",
+          "created_at"
+        ],
+        "title": "LogoOut",
+        "type": "object"
+      },
       "ProgressEvent": {
         "properties": {
           "at": {
@@ -747,17 +882,398 @@
         "title": "RenderAttemptEvent",
         "type": "object"
       },
-      "RenderDemoCreate": {
-        "description": "Start a dummy render job (until real renders land in M8).",
+      "RenderBackend": {
+        "enum": [
+          "hyperframes",
+          "remotion"
+        ],
+        "title": "RenderBackend",
+        "type": "string"
+      },
+      "RenderOut": {
         "properties": {
-          "scene_position": {
-            "default": 2,
-            "minimum": 1.0,
-            "title": "Scene Position",
+          "attempt": {
+            "title": "Attempt",
             "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "critic_log": {
+            "items": {
+              "$ref": "#/components/schemas/CriticEntry"
+            },
+            "title": "Critic Log",
+            "type": "array"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
           }
         },
-        "title": "RenderDemoCreate",
+        "required": [
+          "id",
+          "status",
+          "attempt",
+          "max_attempts",
+          "video_url",
+          "critic_log",
+          "stop_reason",
+          "created_at",
+          "current"
+        ],
+        "title": "RenderOut",
+        "type": "object"
+      },
+      "RenderScene": {
+        "properties": {
+          "can_write": {
+            "title": "Can Write",
+            "type": "boolean"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "narration": {
+            "title": "Narration",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "scene_id": {
+            "format": "uuid",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "stills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stills",
+            "type": "array"
+          },
+          "suggested": {
+            "enum": [
+              "title_card",
+              "code",
+              "diagram",
+              "chart",
+              "screen"
+            ],
+            "title": "Suggested",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visual_state": {
+            "enum": [
+              "missing",
+              "stale",
+              "ready"
+            ],
+            "title": "Visual State",
+            "type": "string"
+          },
+          "voice_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Start"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/WordTiming"
+            },
+            "title": "Words",
+            "type": "array"
+          },
+          "writer": {
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_id",
+          "position",
+          "section",
+          "title",
+          "headline",
+          "narration",
+          "suggested",
+          "visual_state",
+          "writer",
+          "summary",
+          "note",
+          "stills",
+          "can_write",
+          "start",
+          "voice_start",
+          "duration",
+          "words"
+        ],
+        "title": "RenderScene",
+        "type": "object"
+      },
+      "RenderSettings": {
+        "description": "How a video renders. Saved on the video; an empty dict means these defaults.",
+        "properties": {
+          "backend": {
+            "$ref": "#/components/schemas/RenderBackend",
+            "default": "hyperframes"
+          },
+          "fps": {
+            "default": 30,
+            "enum": [
+              30,
+              60
+            ],
+            "title": "Fps",
+            "type": "integer"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "mark",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "format": "uuid",
+                "type": "string"
+              }
+            ],
+            "default": "default",
+            "title": "Logo"
+          },
+          "logo_size": {
+            "default": "medium",
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "title": "Logo Size",
+            "type": "string"
+          },
+          "quality": {
+            "default": "standard",
+            "enum": [
+              "draft",
+              "standard",
+              "high"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "resolution": {
+            "default": "1080p",
+            "enum": [
+              "1080p",
+              "4k"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          }
+        },
+        "title": "RenderSettings",
+        "type": "object"
+      },
+      "RenderView": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_render": {
+            "title": "Can Render",
+            "type": "boolean"
+          },
+          "logo": {
+            "$ref": "#/components/schemas/ShownLogo"
+          },
+          "logo_box": {
+            "$ref": "#/components/schemas/LogoBox"
+          },
+          "logos": {
+            "items": {
+              "$ref": "#/components/schemas/LogoOut"
+            },
+            "title": "Logos",
+            "type": "array"
+          },
+          "render": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RenderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "render_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scene_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/RenderScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "script_approved": {
+            "title": "Script Approved",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RenderSettings"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "to_write": {
+            "title": "To Write",
+            "type": "integer"
+          },
+          "video_id": {
+            "format": "uuid",
+            "title": "Video Id",
+            "type": "string"
+          },
+          "write_budget_usd": {
+            "title": "Write Budget Usd",
+            "type": "number"
+          },
+          "writers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Writers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "video_id",
+          "status",
+          "script_approved",
+          "scene_job",
+          "render_job",
+          "settings",
+          "logo",
+          "logo_box",
+          "logos",
+          "scenes",
+          "render",
+          "to_write",
+          "writers",
+          "write_budget_usd",
+          "can_render",
+          "blockers"
+        ],
+        "title": "RenderView",
         "type": "object"
       },
       "ResearchFact": {
@@ -1011,6 +1527,19 @@
         "title": "ReviewAnswer",
         "type": "object"
       },
+      "RewriteScene": {
+        "description": "Write one scene again, changing it as the note says. The note stays with the scene and is\ngiven to its writer every time; an empty note clears it.",
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "RewriteScene",
+        "type": "object"
+      },
       "SceneEdit": {
         "properties": {
           "narration": {
@@ -1187,6 +1716,73 @@
         "title": "ScriptView",
         "type": "object"
       },
+      "ShortMoment": {
+        "description": "What a short was planned as: the moment of its long video's script it was picked for\n(`scenes`), or, for a stand-alone short of a shorts-only topic, its idea alone (no scenes).",
+        "properties": {
+          "hook": {
+            "title": "Hook",
+            "type": "string"
+          },
+          "idea": {
+            "title": "Idea",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hook",
+          "idea",
+          "why"
+        ],
+        "title": "ShortMoment",
+        "type": "object"
+      },
+      "ShownLogo": {
+        "description": "The logo a video shows once its choice is followed through: an uploaded logo, the\nbrand's mark, or none.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "uploaded",
+              "mark",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "logo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Id"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ShownLogo",
+        "type": "object"
+      },
       "SourceKind": {
         "enum": [
           "web",
@@ -1285,6 +1881,11 @@
             ],
             "title": "Budget Usd"
           },
+          "shorts_only": {
+            "default": false,
+            "title": "Shorts Only",
+            "type": "boolean"
+          },
           "target_minutes": {
             "default": 25,
             "description": "Target length of one video",
@@ -1307,11 +1908,13 @@
         "type": "object"
       },
       "TopicDecision": {
+        "description": "Single video or series, by the rubric; or shorts, when the person asked for shorts only\n(then `videos` is the most shorts the plan may have, and there is no rubric).",
         "properties": {
           "format": {
             "enum": [
               "single",
-              "series"
+              "series",
+              "shorts"
             ],
             "title": "Format",
             "type": "string"
@@ -1421,6 +2024,11 @@
               "sources": 0
             }
           },
+          "shorts_only": {
+            "default": false,
+            "title": "Shorts Only",
+            "type": "boolean"
+          },
           "status": {
             "$ref": "#/components/schemas/Status"
           },
@@ -1457,6 +2065,7 @@
           "status",
           "audience",
           "target_minutes",
+          "shorts_only",
           "format",
           "created_at",
           "updated_at",
@@ -1471,9 +2080,11 @@
         "type": "object"
       },
       "TopicFormat": {
+        "description": "One long video, a series of them, or (asked for on the New topic form) stand-alone shorts.",
         "enum": [
           "single",
-          "series"
+          "series",
+          "shorts"
         ],
         "title": "TopicFormat",
         "type": "string"
@@ -1507,6 +2118,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "shorts_only": {
+            "default": false,
+            "title": "Shorts Only",
+            "type": "boolean"
           },
           "status": {
             "$ref": "#/components/schemas/Status"
@@ -1641,10 +2257,24 @@
             "title": "Episode",
             "type": "integer"
           },
+          "format": {
+            "$ref": "#/components/schemas/VideoFormat",
+            "default": "long"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan": {
             "anyOf": [
@@ -1655,6 +2285,23 @@
                 "type": "null"
               }
             ]
+          },
+          "short": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShortMoment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shorts": {
+            "items": {
+              "$ref": "#/components/schemas/VideoRef"
+            },
+            "title": "Shorts",
+            "type": "array"
           },
           "stages": {
             "$ref": "#/components/schemas/VideoStages"
@@ -1696,6 +2343,15 @@
         "title": "VideoDetail",
         "type": "object"
       },
+      "VideoFormat": {
+        "description": "A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one or,\nin a shorts-only topic, standing on its own.",
+        "enum": [
+          "long",
+          "short"
+        ],
+        "title": "VideoFormat",
+        "type": "string"
+      },
       "VideoPlan": {
         "description": "What the episode plan says a video covers.",
         "properties": {
@@ -1721,8 +2377,33 @@
         "title": "VideoPlan",
         "type": "object"
       },
+      "VideoRef": {
+        "description": "Another video, named: a short's long video, or one of a long video's shorts.",
+        "properties": {
+          "episode": {
+            "title": "Episode",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "episode",
+          "title"
+        ],
+        "title": "VideoRef",
+        "type": "object"
+      },
       "VideoStages": {
-        "description": "Where each stage of the video is. The script and voiceover run for real so far (M7).",
+        "description": "Where each stage of the video is. The script, voiceover and render run for real (M8).",
         "properties": {
           "render": {
             "$ref": "#/components/schemas/Status",
@@ -1752,6 +2433,10 @@
             "title": "Episode",
             "type": "integer"
           },
+          "format": {
+            "$ref": "#/components/schemas/VideoFormat",
+            "default": "long"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1767,9 +2452,20 @@
               }
             ]
           },
+          "render_status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "not_started"
+          },
           "script_status": {
             "$ref": "#/components/schemas/Status",
             "default": "not_started"
+          },
+          "shorts": {
+            "items": {
+              "$ref": "#/components/schemas/VideoSummary"
+            },
+            "title": "Shorts",
+            "type": "array"
           },
           "status": {
             "$ref": "#/components/schemas/Status"
@@ -1975,6 +2671,18 @@
         ],
         "title": "WorkerStatus",
         "type": "object"
+      },
+      "WriteScript": {
+        "description": "How to write a video's script. `shorts`: also pick up to 3 moments for 9:16 shorts.",
+        "properties": {
+          "shorts": {
+            "default": false,
+            "title": "Shorts",
+            "type": "boolean"
+          }
+        },
+        "title": "WriteScript",
+        "type": "object"
       }
     }
   },
@@ -2000,48 +2708,6 @@
           }
         },
         "summary": "Health"
-      }
-    },
-    "/jobs/render-demo": {
-      "post": {
-        "description": "Start a dummy render job for the Render screen's critic log. Replaced by real renders\n(`POST /videos/{id}/renders`) in M8, once videos live in the database.",
-        "operationId": "start_render_demo_jobs_render_demo_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RenderDemoCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobDetail"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Start Render Demo",
-        "tags": [
-          "jobs"
-        ]
       }
     },
     "/jobs/{job_id}": {
@@ -2288,6 +2954,181 @@
         ]
       }
     },
+    "/logos": {
+      "get": {
+        "operationId": "list_logos_logos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogoOut"
+                  },
+                  "title": "Response List Logos Logos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Logos",
+        "tags": [
+          "logos"
+        ]
+      },
+      "post": {
+        "description": "Add a logo. The same file twice is one logo: the first upload is returned.",
+        "operationId": "upload_logo_logos_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_logo_logos_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "The file is over 5 MB"
+          },
+          "415": {
+            "description": "The file isn't a PNG, JPEG or WebP image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Logo",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
+    "/logos/default": {
+      "put": {
+        "description": "Pick the logo videos show when they haven't picked one (null: the brand's mark).",
+        "operationId": "set_default_logo_logos_default_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultLogo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogoOut"
+                  },
+                  "title": "Response Set Default Logo Logos Default Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Logo not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Logo",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
+    "/logos/mark": {
+      "get": {
+        "description": "The brand's built-in mark: what a video shows until a logo is the default.",
+        "operationId": "brand_mark_logos_mark_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Brand Mark",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
+    "/logos/{logo_id}": {
+      "delete": {
+        "description": "Remove a logo. Videos that showed it go back to the default logo.",
+        "operationId": "delete_logo_logos__logo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "logo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Logo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Logo not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Logo",
+        "tags": [
+          "logos"
+        ]
+      }
+    },
     "/topics": {
       "get": {
         "operationId": "list_topics_topics_get",
@@ -2492,6 +3333,201 @@
         ]
       }
     },
+    "/videos/{video_id}/render": {
+      "get": {
+        "operationId": "get_render_videos__video_id__render_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Render",
+        "tags": [
+          "render"
+        ]
+      },
+      "post": {
+        "description": "Render the video once every scene is written for its current clip.",
+        "operationId": "make_render_videos__video_id__render_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Render",
+        "tags": [
+          "render"
+        ]
+      }
+    },
+    "/videos/{video_id}/render/settings": {
+      "put": {
+        "description": "Save how the video renders. Any change makes the last render stale.",
+        "operationId": "save_render_settings_videos__video_id__render_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Render Settings",
+        "tags": [
+          "render"
+        ]
+      }
+    },
+    "/videos/{video_id}/scenes/write": {
+      "post": {
+        "description": "Write the scenes whose file is missing or stale. Scenes that still match are kept.",
+        "operationId": "write_scenes_videos__video_id__scenes_write_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Scenes",
+        "tags": [
+          "render"
+        ]
+      }
+    },
     "/videos/{video_id}/scenes/{scene_id}": {
       "patch": {
         "description": "Save an edit while the script waits for review, or once it's approved. A new narration\ngets a new hash, so only this scene's voiceover clip and render go stale.",
@@ -2559,6 +3595,73 @@
         ]
       }
     },
+    "/videos/{video_id}/scenes/{scene_id}/rewrite": {
+      "post": {
+        "description": "Write one scene again, as its note asks. The scene as it is stays until the new one is\nready; other scenes that are missing or stale are written too.",
+        "operationId": "rewrite_scene_videos__video_id__scenes__scene_id__rewrite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Video Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteScene"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Video not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rewrite Scene",
+        "tags": [
+          "render"
+        ]
+      }
+    },
     "/videos/{video_id}/script": {
       "get": {
         "operationId": "get_script_videos__video_id__script_get",
@@ -2605,7 +3708,7 @@
         ]
       },
       "post": {
-        "description": "Start writing the script; it pauses for your review when written.",
+        "description": "Start writing the script; it pauses for your review when written. With `shorts`, up to 3\nmoments of the first draft are picked for 9:16 shorts, each written as its own script.",
         "operationId": "write_script_videos__video_id__script_post",
         "parameters": [
           {
@@ -2619,6 +3722,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WriteScript"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {

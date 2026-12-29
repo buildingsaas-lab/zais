@@ -128,15 +128,30 @@ Done when: an uploaded SFX is found by a query like "whoosh for a scene change",
 
 Goal: a finished video file that passes an automated visual check.
 
-- [ ] `Renderer` interface + HyperFrames backend + scene templates (`render/`)
-- [ ] `plan_visuals` node — template + `MediaCue`s per scene via the `search_library` tool; cues anchored to word index
-- [ ] Compose — cued library assets copied into the HyperFrames project as timed audio/image/video clips; `asset_usages` recorded;
-      the compose rules in `docs/pipeline.md` §7 (explicit clip durations, one caption group at a time, frame 0 not empty,
-      vendored GSAP, `check` gates every render)
-- [ ] Render worker; LLM unloaded (`keep_alive=0`) before rendering; no LLM, TTS and render running at the same time
-- [ ] Render cache keyed by hash(composition)
-- [ ] Render critic loop — vision model checks frames, fixes or swaps media cues, re-renders (max 3 tries, reason logged)
+- [x] `Renderer` interface + HyperFrames backend (`render/`)
+- [x] Scene writers — Claude writes each scene's HyperFrames file (HTML, CSS, GSAP) from its narration and word
+      timings: Claude Code on its plan first, the API second, the title card last; `write_scenes` job from the
+      Render tab, three at a time; stills per scene; rewrite with a note (replaced M8's template designs and
+      `plan_visuals`, which looked like slides)
+- [x] Compose — scenes, section wipes, voice clips, captions; the compose rules in `docs/pipeline.md` §7
+- [x] Render worker; LLM unloaded before rendering; jobs run one at a time
+- [x] Render cache keyed by hash(composition + settings + backend version)
+- [x] Render critic loop — `hyperframes check` + file checks, sends a scene's errors back to its writer, max 3
+      tries, reason logged
+- [x] Render tab — MP4 preview, timeline with each scene's state, stills, writer and summary, rewrite with a
+      note, settings, live critic log
+- [ ] Media cues from the library — `search_library` for the scene writer, cues anchored to a word, assets copied
+      into the project, `asset_usages` recorded (with M7.5)
+- [ ] Vision critic — a vision model checks sampled frames, fixes or swaps media cues (Claude Code already looks
+      at its own frames while writing; the render critic doesn't yet)
+- [ ] Scene check catches overlaps mid-transition — two headlines crossfading on top of each other passed the
+      HyperFrames check in the M8 test (the prompt now forbids it)
 - [ ] Remotion backend behind the same interface
+- [x] Logos — upload logos on the Render tab (shared by every video), pick one per video (or the default, the
+      built-in mark, none) and its size; drawn top right, fitted to its box, in 16:9 and 9:16
+- [ ] Brand setup — a brand per project or app-wide (colours, fonts, logos) that a user can select; Building
+      SaaS is the only theme until then (`render/theme.py`), and logos are app-wide
+- [ ] Logo intro and end cards — a few seconds with the logo before the first scene or after the last
 
 Done when: an approved script with voiceover renders to MP4 and the critic log appears in the UI.
 
@@ -144,7 +159,13 @@ Done when: an approved script with voiceover renders to MP4 and the critic log a
 
 Goal: one video becomes posts for every platform.
 
-- [ ] 9:16 shorts — ffmpeg cuts and reframes
+- [x] 9:16 shorts — written, not cut: "Also write shorts" on a long video's Script tab has Claude pick up to 3
+      moments from the first draft; each becomes a short video (≤ 60 s) with its own script review, voiceover
+      and a 1080×1920 render (docs/pipeline.md §3b)
+- [x] Shorts-only topics — "Make: Shorts only · 9:16" on the New topic form: researched and fact-checked as
+      usual, then Claude plans up to 3 stand-alone shorts from the checked facts, with no long video
+      (docs/pipeline.md §2c)
+- [ ] Shorts on the Repurpose screen, with their platform limits (Shorts, Reels, TikTok)
 - [ ] X thread, LinkedIn post, newsletter, blog post, YouTube metadata
 - [ ] Platform limits in `repurpose/platforms.py`; Fits / Too long checks
 
