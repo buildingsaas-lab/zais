@@ -18,6 +18,8 @@ class TopicCreate(BaseModel):
     brief: str = Field(default="", max_length=4000)
     audience: str = Field(default="Intermediate devs", min_length=1, max_length=100)
     target_minutes: int = Field(default=25, ge=5, le=120, description="Target length of one video")
+    # Only stand-alone 9:16 shorts (up to 3, under a minute each), no long video.
+    shorts_only: bool = False
     # Spend limit for the analysis job; the API's JOB_BUDGET_USD when left out.
     budget_usd: float | None = Field(default=None, gt=0, le=100)
 
@@ -33,7 +35,7 @@ class VideoSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    # A long video's episode in its topic; a short's number under its long video.
+    # A video's number in its topic; a short made from a long video, its number under it.
     episode: int
     title: str
     status: Status
@@ -45,7 +47,7 @@ class VideoSummary(BaseModel):
     # Where its voiceover is: not started, being made, a clip to redo or check, done.
     voice_status: Status = Status.NOT_STARTED
     render_status: Status = Status.NOT_STARTED
-    # A long video's shorts (9:16), in order.
+    # The shorts (9:16) made from this long video, in order.
     shorts: list["VideoSummary"] = Field(default_factory=list)
 
 
@@ -58,11 +60,14 @@ class TopicSummary(BaseModel):
     status: Status
     audience: str
     target_minutes: int
+    # Only stand-alone shorts, as asked for on the New topic form.
+    shorts_only: bool = False
     # Set by the topic analysis; None until it has run.
     format: TopicFormat | None
     created_at: datetime
     updated_at: datetime
-    # How many long videos the topic has (the episode plan adds them); shorts aren't counted.
+    # How many videos the topic has without a parent: its long videos, or a shorts-only topic's
+    # shorts. Shorts made from a long video aren't counted.
     video_count: int = 0
 
 
@@ -71,6 +76,7 @@ class TopicDetail(TopicSummary):
         from_attributes=True, json_schema_serialization_defaults_required=True
     )
 
+    # Its videos without a parent, each with the shorts made from it.
     videos: list[VideoSummary]
     decision: TopicDecision | None
     research: ResearchSummary = ResearchSummary(facts=0, sources=0, flagged=0)

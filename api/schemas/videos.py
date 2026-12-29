@@ -29,12 +29,13 @@ class VideoRef(BaseModel):
 
 
 class ShortMoment(BaseModel):
-    """The moment of the long video's script a short was picked for."""
+    """What a short was planned as: the moment of its long video's script it was picked for
+    (`scenes`), or, for a stand-alone short of a shorts-only topic, its idea alone (no scenes)."""
 
     hook: str
     idea: str
     why: str
-    scenes: list[int]
+    scenes: list[int] = Field(default_factory=list)
 
 
 class VideoDetail(BaseModel):
@@ -47,7 +48,8 @@ class VideoDetail(BaseModel):
     plan: VideoPlan | None
     stages: VideoStages
     format: VideoFormat = VideoFormat.LONG
-    # A short: the long video it comes from, and the moment it was picked for.
+    # A short: the long video it comes from (none for a stand-alone short), and what it was
+    # planned as.
     parent: VideoRef | None = None
     short: ShortMoment | None = None
     # A long video: its shorts, in order.

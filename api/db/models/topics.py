@@ -20,12 +20,16 @@ class SceneVisual(StrEnum):
 
 
 class TopicFormat(StrEnum):
+    """One long video, a series of them, or (asked for on the New topic form) stand-alone shorts."""
+
     SINGLE = "single"
     SERIES = "series"
+    SHORTS = "shorts"
 
 
 class VideoFormat(StrEnum):
-    """A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one."""
+    """A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one or,
+    in a shorts-only topic, standing on its own."""
 
     LONG = "long"
     SHORT = "short"
@@ -44,6 +48,8 @@ class Topic(IdMixin, TimestampMixin, Base):
         String(100), default="Intermediate devs", server_default="Intermediate devs"
     )
     target_minutes: Mapped[int] = mapped_column(default=25, server_default="25")
+    # Only stand-alone 9:16 shorts, no long video: the analysis plans shorts, not episodes.
+    shorts_only: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # What the topic analysis decided (None until it has run): format, and the scored rubric.
     format: Mapped[TopicFormat | None] = mapped_column(enum_type(TopicFormat, "topic_format"))
     decision: Mapped[dict[str, Any] | None]
@@ -56,9 +62,10 @@ class Topic(IdMixin, TimestampMixin, Base):
 
 
 class Video(IdMixin, TimestampMixin, Base):
-    """One video of a topic: a single video, one episode of a series, or a short made from one of
-    those (`parent_id`). A long video's `episode` is unique in its topic; a short's, under its
-    long video."""
+    """One video of a topic: a single video, one episode of a series, a short made from one of
+    those (`parent_id`), or a stand-alone short of a shorts-only topic (no parent). A video
+    without a parent has an `episode` unique in its topic; a short's is unique under its long
+    video."""
 
     __tablename__ = "videos"
     __table_args__ = (

@@ -25,6 +25,7 @@ from graph.schemas import (
     SceneClaim,
     ScriptFact,
     ScriptScene,
+    ShortIdea,
     ShortPlan,
     VideoInput,
 )
@@ -108,14 +109,15 @@ async def _start(session: AsyncSession, video: Video, params: dict[str, Any]) ->
             topic_id=str(topic.id),
             video_id=str(video.id),
             topic_title=topic.title,
-            title=parent.title if parent else video.title,  # a short names its long video
+            title=parent.title if parent else video.title,  # a short names its long video, if any
             audience=topic.audience,
             target_minutes=topic.target_minutes,
             outcomes=video.plan["outcomes"],
             outline=video.plan["outline"],
             format=video.format.value,
             shorts=bool(params.get("shorts")) and video.format == VideoFormat.LONG,
-            short=ShortPlan.model_validate(short) if short else None,
+            short=ShortIdea.model_validate(short) if short else None,
+            stand_alone=video.format == VideoFormat.SHORT and parent is None,
             excerpt=video.plan.get("excerpt", []),
         ),
         "facts": [ScriptFact(claim=f.claim, source_id=str(f.source_id)) for f in facts],

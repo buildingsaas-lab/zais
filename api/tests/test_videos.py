@@ -267,3 +267,32 @@ def test_a_topic_lists_shorts_under_their_long_video(
         (short_id, "short", 1)
     ]
     assert listed["video_count"] == 1
+
+
+def test_a_stand_alone_short_has_no_long_video_and_no_moment_scenes(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    (topic_id,) = (
+        db.execute(
+            "INSERT INTO topics (title, format, shorts_only) VALUES ('LangGraph', 'shorts', true) "
+            "RETURNING id"
+        ).fetchone()
+        or ()
+    )
+    idea = {"title": "Pause", "hook": "Hook.", "idea": "The idea", "why": "It lands"}
+    plan = {"outcomes": ["The idea"], "outline": ["Short"], "short": idea}
+    (short_id,) = (
+        db.execute(
+            "INSERT INTO videos (topic_id, format, episode, title, plan) "
+            "VALUES (%s, 'short', 1, 'Pause', %s) RETURNING id",
+            (topic_id, json.dumps(plan)),
+        ).fetchone()
+        or ()
+    )
+
+    short = client.get(f"/videos/{short_id}").json()
+    for_short = client.post(f"/videos/{short_id}/script", json={"shorts": True})
+
+    assert (short["format"], short["topic_format"], short["parent"]) == ("short", "shorts", None)
+    assert (short["short"]["hook"], short["short"]["scenes"]) == ("Hook.", [])
+    assert for_short.status_code == 422  # a short never makes shorts

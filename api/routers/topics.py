@@ -40,6 +40,7 @@ async def create_topic(
         brief=body.brief,
         audience=body.audience,
         target_minutes=body.target_minutes,
+        shorts_only=body.shorts_only,
         videos=[],
     )
     session.add(topic)
@@ -64,13 +65,13 @@ async def get_topic(topic_id: uuid.UUID, session: Session) -> TopicDetail:
         video.script_status = script_status(job)
         video.voice_status = await voice_stage(session, rows[video.id])
         video.render_status = await render_stage(session, rows[video.id])
-    # Shorts are listed under the long video they were made from, not as episodes.
-    long = [video for video in detail.videos if rows[video.id].parent_id is None]
-    for video in long:
+    # A short made from a long video is listed under it, not as an episode.
+    top = [video for video in detail.videos if rows[video.id].parent_id is None]
+    for video in top:
         video.shorts = [s for s in detail.videos if rows[s.id].parent_id == video.id]
     return detail.model_copy(
         update={
-            "videos": long,
+            "videos": top,
             "analysis_job_id": analysis.id if analysis else None,
             "research": await research_summary(session, topic.id),
         }

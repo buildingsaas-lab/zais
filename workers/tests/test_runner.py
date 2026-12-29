@@ -17,6 +17,7 @@ from api.db.models import (
     Topic,
     TopicSource,
     Video,
+    VideoFormat,
     VoiceProvider,
 )
 from api.jobs import resume_job, start_job
@@ -29,8 +30,16 @@ from api.schemas.jobs import (
 )
 from api.status import Status
 from graph.checkpointer import open_checkpointer
+from graph.schemas import ShortIdeas
 from graph.tests.fakes import ScriptedModels
-from graph.tests.samples import SERIES, episode_plan, extracted, research_plan, verdicts
+from graph.tests.samples import (
+    SERIES,
+    SHORT_PLAN,
+    episode_plan,
+    extracted,
+    research_plan,
+    verdicts,
+)
 from render.tests.fakes import FakeRenderer
 from research.store import SourceStore
 from research.tests.fakes import FakeResearch, WordEmbeddings
@@ -169,6 +178,41 @@ async def test_analysis_decides_researches_and_plans_the_topic(
         assert videos[0].plan == {
             "outcomes": ["Do thing 1"],
             "outline": ["Intro", "Build", "Recap"],
+        }
+
+
+async def test_a_shorts_only_analysis_plans_stand_alone_shorts(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    models: ScriptedModels,
+) -> None:
+    idea = SHORT_PLAN.model_dump(exclude={"scenes"})
+    other = {**idea, "title": "Resume with Command"}
+    models.replies[-1] = ShortIdeas.model_validate({"shorts": [idea, other]})
+    async with sessionmaker() as session:
+        topic = Topic(title="LangGraph human-in-the-loop", shorts_only=True, videos=[])
+        session.add(topic)
+        await session.commit()
+        queued = await start_job(session, redis, JobKind.ANALYZE_TOPIC, 1.0, topic.id)
+
+    job = await run(queued, sessionmaker, redis, services)
+
+    assert (job.status, job.progress) == (Status.DONE, 1)
+    decision = next(e for e in await sent(redis, job) if isinstance(e, DecisionEvent))
+    assert (decision.format, decision.signals) == ("shorts", [])
+    async with sessionmaker() as session:
+        saved = await session.get(Topic, job.topic_id)
+        assert saved is not None and saved.format == "shorts"
+        videos = (await session.scalars(select(Video).order_by(Video.episode))).all()
+        assert [(v.episode, v.title, v.format, v.parent_id) for v in videos] == [
+            (1, SHORT_PLAN.title, VideoFormat.SHORT, None),
+            (2, "Resume with Command", VideoFormat.SHORT, None),
+        ]
+        assert videos[0].plan == {
+            "outcomes": [SHORT_PLAN.idea],
+            "outline": ["Short"],
+            "short": idea,
         }
 
 

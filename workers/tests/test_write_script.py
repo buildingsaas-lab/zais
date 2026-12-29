@@ -289,3 +289,34 @@ async def test_a_short_is_written_from_its_moment_for_its_own_review(
     assert SHORT_PLAN.hook in prompt and '"Pausing a graph for review"' in prompt
     assert "Pausing word" in prompt  # the long script's narration it comes from
     assert await shorts_of(sessionmaker, short) == []  # a short never makes shorts
+
+
+async def test_a_stand_alone_short_is_written_from_the_facts_alone(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    video: Video,
+    models: ScriptedModels,
+) -> None:
+    """A shorts-only topic's short has no long video: no excerpt, and no "full video" line."""
+    idea = SHORT_PLAN.model_dump(mode="json", exclude={"scenes"})
+    async with sessionmaker() as session:
+        short = Video(
+            topic_id=video.topic_id,
+            episode=2,
+            format=VideoFormat.SHORT,
+            title=SHORT_PLAN.title,
+            plan={"outcomes": [SHORT_PLAN.idea], "outline": ["Short"], "short": idea},
+        )
+        session.add(short)
+        await session.commit()
+    models.replies[:] = short_draft(40, 40, 30)
+
+    job = await write(sessionmaker, redis, services, short, shorts=True)
+
+    assert (job.status, job.stop_reason) == (Status.NEEDS_YOU, "review")
+    assert [s.section for s in await scenes(sessionmaker, short)] == ["Short"] * 3
+    prompt = str(models.calls[0][0].content)
+    assert SHORT_PLAN.hook in prompt and "there is no long video" in prompt
+    assert "full video" not in prompt and "Fact 1" in prompt
+    assert await shorts_of(sessionmaker, short) == []
