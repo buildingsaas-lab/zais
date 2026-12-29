@@ -7,7 +7,7 @@ clean enough to show on camera: small files, clear names, no clever tricks.
 ## Scope (v1)
 
 In scope:
-- Topic → single video or series decision (scored rubric, structured output)
+- Topic → single video or series decision (scored rubric, structured output), or shorts only when asked
 - Research (parallel workers) → fact check → script per video, in my voice
 - Human review of every script before anything renders (LangGraph `interrupt()`)
 - Voiceover per scene with word timestamps (Kokoro default, Qwen voice clone optional)
@@ -21,7 +21,8 @@ multi-user auth and billing, music generation, thumbnail image generation.
 
 Hierarchy: **Topic → Videos → (Script, Voiceover, Render, Repurpose)**. A topic owns the shared
 research pack; each video owns its scenes, audio clips, renders and repurposed assets. A short is a
-video too (`format = 'short'`, 9:16), made from a moment of its long video (`parent_id`).
+video too (`format = 'short'`, 9:16), made from a moment of its long video (`parent_id`), or, in a
+shorts-only topic (`topics.shorts_only`), planned from the research pack with no long video.
 
 ## Stack
 

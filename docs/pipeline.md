@@ -84,6 +84,28 @@ inside a node.
 (title, 1–5 outcomes, 3–10 outline headings); a wrong count is retried. The worker creates the topic's
 videos from it, unless the topic already has videos. Approving the plan comes with M6's review step.
 
+## 2c. Shorts-only topics
+
+| | |
+|---|---|
+| In | a topic created with "Make: Shorts only · 9:16" on the New topic form (`POST /topics` with `{"shorts_only": true}`, saved as `topics.shorts_only`) |
+| Out | up to 3 stand-alone short videos (`videos.format = 'short'`, no `parent_id`, episodes 1–3 in the topic), each with its own script, voiceover and render |
+| Code | `graph/nodes/plan_shorts.py` (`plan_shorts.v1`), `stand_alone_short` in `workers/jobs/topic_results.py` |
+| Model | `MODEL_PLAN` (thinking on) |
+
+The topic is assessed, researched and fact-checked as usual (§1, §2); only the ends change.
+`decide_format` skips the rubric and decides `format = 'shorts'`, `videos = 3` (the most the plan may
+have), with no signals. In place of the episode plan, `plan_shorts` reads the *supported* facts and plans
+1–3 shorts that each land one idea: a title (≤ 60 characters), a hook (≤ 20 words), the idea and why it
+works on its own. Hooks and unique titles are checked as for picked moments (§3b), and a failed check is
+retried. The worker saves each idea as a short (plan: the idea, one `Short` section and the idea itself;
+no excerpt). Like planned episodes, their scripts start from their Script tabs.
+
+A stand-alone short is written as in §3b, from the facts alone: the prompt says there is no long video,
+and the short ends on its idea instead of pointing to "the full video". Its Script tab shows "The idea"
+(hook, idea, why it works) and no long video to link back to. The topic page lists the shorts under
+"Shorts"; there is no decision card, since nothing was scored.
+
 ## 3. Script + human review
 
 | | |
@@ -134,7 +156,7 @@ then edit or approve.
 |---|---|
 | In | a long video's first checked draft, asked for with "Also write shorts" on its Script tab (`POST /videos/{id}/script` with `{"shorts": true}`) |
 | Out | up to 3 short videos (`videos.format = 'short'`, `parent_id` = the long video), each with its own script, voiceover and render |
-| Code | `graph/nodes/pick_shorts.py` (`pick_shorts.v1`), `graph/nodes/write_script.py` (`write_short.v1`), `_add_shorts` in `workers/jobs/write_script.py` |
+| Code | `graph/nodes/pick_shorts.py` (`pick_shorts.v1`), `graph/nodes/write_script.py` (`write_short.v2`), `_add_shorts` in `workers/jobs/write_script.py` |
 | Model | `MODEL_SCRIPT` picks and writes them (thinking on to pick, off to write) |
 
 A short is a video, not a cut of the long one: it is written for 9:16 from the start, so it opens on its
@@ -154,7 +176,8 @@ own hook instead of starting mid-thought, and its scenes are designed for a phon
   a long video. It is reviewed on its own Script tab, which shows the hook and why.
 - **Render**: a short's frame is `PORTRAIT` (`render/frame.py`, 1080×1920; §6, §7).
 - The topic page lists each long video's shorts under it; a short's header says "Short · 9:16 · from Ep N"
-  and links back. `video_count` counts long videos only.
+  and links back. `video_count` counts the videos without a parent (a shorts-only topic's shorts count).
+- A topic can also be shorts only, with no long video at all (§2c).
 
 ## 4. Voiceover
 

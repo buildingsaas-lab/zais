@@ -162,6 +162,9 @@ Goal: one video becomes posts for every platform.
 - [x] 9:16 shorts — written, not cut: "Also write shorts" on a long video's Script tab has Claude pick up to 3
       moments from the first draft; each becomes a short video (≤ 60 s) with its own script review, voiceover
       and a 1080×1920 render (docs/pipeline.md §3b)
+- [x] Shorts-only topics — "Make: Shorts only · 9:16" on the New topic form: researched and fact-checked as
+      usual, then Claude plans up to 3 stand-alone shorts from the checked facts, with no long video
+      (docs/pipeline.md §2c)
 - [ ] Shorts on the Repurpose screen, with their platform limits (Shorts, Reels, TikTok)
 - [ ] X thread, LinkedIn post, newsletter, blog post, YouTube metadata
 - [ ] Platform limits in `repurpose/platforms.py`; Fits / Too long checks
