@@ -228,8 +228,9 @@ and stops at a pause control, a payment API stays blocked until a reviewer appro
   print; something moves at every moment; sync each thing to the word that names it; real code for the
   library taught; the shared heading (`.kicker`, `.headline`, styled in `render/templates/index.html`); brand
   colours only through the CSS variables; the frame (`render/frame.py`: for 16:9, x 96–1824, y 54–880,
-  captions below, the mark top right; for a short's 9:16, x 72–936, y 260–1300, one column, clear of the
-  phone app's icons, buttons and title);
+  captions below, the logo's corner top right, the heading at y 72 and the stage below y 220; for a short's
+  9:16, x 72–936, y 260–1300, one column, the heading at y 260 and the stage below y 480, clear of the phone
+  app's icons, buttons and title);
   nothing moving across text and no two texts on top of each other mid-swap; and the HyperFrames contract.
 - Each scene is written in its own one-scene project (`compose_scene`): the scene from 0 s with its voice and
   captions, so a writer checks and looks at it in scene time.
@@ -265,16 +266,25 @@ and stops at a pause control, a payment API stays blocked until a reviewer appro
 | In | the written scenes, their current clips and word timings, the video's render settings |
 | Out | `Render` row (MP4 at `renders/<key>.mp4` in S3) with its critic log and `stop_reason` |
 | Runs | job `render` (the LLM is unloaded first; the worker runs one job at a time) |
-| Cache | key = hash(composition files + clip media keys + settings + backend version); a match reuses the MP4 |
+| Cache | key = hash(composition files + clip and logo media keys + settings + backend version); a match reuses the MP4 |
 | Cap | critic: 3 tries; records why it stopped |
 
 - The frame comes from the video's format (`render/frame.py`): 1920×1080 for a long video, 1080×1920 for a short
   (the CLI's `portrait` preset; captions sit above the phone app's title, the wipe grid is 9×16). Every template
   reads its size and places from it, and a portrait render has its own cache key.
 - `render/composition.py` writes a HyperFrames project: one sub-composition per scene, a pixel-grid wipe at each
-  section change, the voice clips, one captions composition and the brand (Building SaaS: #2a2a2a, #b3ee07,
-  Outfit and JetBrains Mono, the `</>` mark). Clips are named by media key, so the API hashes a composition
-  without downloading audio and can tell whether the last render is current.
+  section change, the voice clips, one captions composition, the brand (Building SaaS: #2a2a2a, #b3ee07,
+  Outfit and JetBrains Mono) and the video's logo. Clips and uploaded logos are named by media key, so the API
+  hashes a composition without downloading them and can tell whether the last render is current.
+- The logo (`render/logo.py`, picked on the Render tab): an uploaded logo (PNG, JPEG or WebP up to 5 MB, in
+  the `logos` table and at `logos/<sha256>.<ext>` in S3), the brand's built-in `</>` mark, or none. A video
+  that hasn't picked shows the default logo: the uploaded one marked default, else the mark. It sits top right
+  over every scene, fitted (`object-fit: contain`, right-aligned) into a box per size: 16:9 220×52, 280×72,
+  340×96; 9:16 200×48, 260×64, 320×80 (below the phone app's icons, above the heading). The scene writer
+  keeps the largest box clear. A scene's own project and stills have no logo, so changing it only makes the
+  render stale. Removing a logo sends its videos back to the default. A logo whose file can't be downloaded
+  is skipped: the video renders without it, the critic log says "Logo skipped", and the render shows as out
+  of date.
 - Each scene's file is what its writer wrote; compose only resizes its wrapper to the scene's place in the video.
 - Compose rules (each one was a `check` warning in the spike or in M8):
   - Every clip gets an explicit `data-duration`; scene 1 starts at 0 s so frame 0 is never empty.

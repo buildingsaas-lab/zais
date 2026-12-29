@@ -43,9 +43,10 @@ video too (`format = 'short'`, 9:16), made from a moment of its long video (`par
 
 ```
 web/          Next.js app (routes below), components/ui = shadcn, lib/api.ts = typed client
-api/          FastAPI: routers/ (topics, videos, voiceover, jobs, assets), schemas/ (API models), status.py
-              (shared Status enum), db/ (models/, session.py, migrations/), jobs.py (start/cancel/resume),
-              voiceover.py (which clips are stale), storage.py (MediaStore, S3), deps.py, openapi.py
+api/          FastAPI: routers/ (topics, research, videos, voiceover, render, logos, jobs, workers), schemas/
+              (API models), status.py (shared Status enum), db/ (models/, session.py, migrations/), jobs.py
+              (start/cancel/resume), voiceover.py (which clips are stale), render.py (is the render current),
+              logos.py (which logo a video shows), storage.py (MediaStore, S3), deps.py, openapi.py
 graph/        LangGraph: state.py, schemas.py (Pydantic), graph.py (topic analysis), script_graph.py (script +
               review), script_text.py, nodes/ (one file per node), prompts/
               (versioned .md + loader), llm.py (model per node, structured output + retries),
@@ -58,8 +59,9 @@ voice/        style_guide.md (my voice, read by the script writer), style.py (lo
               aligned to the script); tests/fakes.py = FakeVoice
 render/       renderer.py (interface), hyperframes_backend.py (CLI pinned, telemetry off), writer.py (SceneWriter,
               brief, scene check), claude_code_writer.py (`claude -p` on the plan), model_writer.py (API),
-              frame.py (16:9 or 9:16: size, safe area, captions band), composition.py (written scenes →
-              HyperFrames project + cache key), title_card.py, templates/
+              frame.py (16:9 or 9:16: size, safe area, captions band, logo boxes), logo.py (the logo a video
+              shows), composition.py (written scenes → HyperFrames project + cache key), title_card.py,
+              templates/
               (video, captions, wipes, title card), stills.py, timing.py, theme.py (brand), checks.py (file
               checks); tests/fakes.py = FakeRenderer, tests/scripted_writer.py = ScriptedWriter
 repurpose/    shorts.py, platforms.py (limits per platform)

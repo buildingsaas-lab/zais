@@ -147,8 +147,11 @@ Goal: a finished video file that passes an automated visual check.
 - [ ] Scene check catches overlaps mid-transition — two headlines crossfading on top of each other passed the
       HyperFrames check in the M8 test (the prompt now forbids it)
 - [ ] Remotion backend behind the same interface
-- [ ] Brand setup — a brand per project or app-wide (colours, fonts, logo) that a user can select; Building SaaS
-      is the only brand until then (`render/theme.py`)
+- [x] Logos — upload logos on the Render tab (shared by every video), pick one per video (or the default, the
+      built-in mark, none) and its size; drawn top right, fitted to its box, in 16:9 and 9:16
+- [ ] Brand setup — a brand per project or app-wide (colours, fonts, logos) that a user can select; Building
+      SaaS is the only theme until then (`render/theme.py`), and logos are app-wide
+- [ ] Logo intro and end cards — a few seconds with the logo before the first scene or after the last
 
 Done when: an approved script with voiceover renders to MP4 and the critic log appears in the UI.
 
