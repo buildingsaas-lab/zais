@@ -9,6 +9,7 @@ import pytest
 from render.composition import compose, compose_scene, render_key, with_length
 from render.frame import PORTRAIT
 from render.hyperframes_backend import PRESETS
+from render.logo import VideoLogo
 from render.renderer import OutputSettings
 from render.template import fill, script_json
 from render.tests.samples import video_scene, written_scene
@@ -156,7 +157,45 @@ def test_a_short_renders_portrait_and_a_long_video_keeps_its_cache_key() -> None
 
 def test_the_scene_writer_is_told_the_frame_it_draws_in() -> None:
     rules = scene_rules(BUILDING_SAAS, PORTRAIT)
+    landscape = scene_rules(BUILDING_SAAS)
 
     assert "1080×1920 (9:16)" in rules and 'data-width="1080" data-height="1920"' in rules
     assert "watched on a phone" in rules
-    assert "1920×1080 (16:9)" in scene_rules(BUILDING_SAAS)
+    assert "the kicker at top 260 px" in rules and "below y 480" in rules
+    assert "(x > 688, y < 280) holds the channel's logo" in rules
+    assert "1920×1080 (16:9)" in landscape
+    assert "the kicker at top 72 px" in landscape and "below y 220" in landscape
+    assert "(x > 1508, y < 156) holds the channel's logo" in landscape
+
+
+def test_a_video_shows_its_logo_top_right_in_the_box_for_its_size() -> None:
+    mark = VideoLogo(file=BUILDING_SAAS.mark)
+    uploaded = VideoLogo(media_key="logos/abc.webp", size="large")
+
+    with_mark = compose([video_scene("s01")], BUILDING_SAAS, 0.4, logo=mark)
+    with_upload = compose([video_scene("s01")], BUILDING_SAAS, 0.4, PORTRAIT, uploaded)
+    without = compose([video_scene("s01")], BUILDING_SAAS, 0.4)
+
+    assert with_mark.assets["assets/brand/logo.png"] == BUILDING_SAAS.mark
+    assert 'src="assets/brand/logo.png"' in with_mark.files["index.html"]
+    assert "width: 280px; height: 72px;" in with_mark.files["index.html"]
+    assert with_upload.media["assets/brand/logo.webp"] == "logos/abc.webp"
+    assert "width: 320px; height: 80px;" in with_upload.files["index.html"]
+    assert 'id="logo"' not in without.files["index.html"]
+    assert not any("brand" in path for path in [*without.assets, *without.media])
+
+
+def test_the_logo_and_its_size_are_part_of_the_render_key_but_not_of_a_scene() -> None:
+    scenes = [video_scene("s01")]
+    logo = VideoLogo(media_key="logos/abc.png")
+
+    base = compose(scenes, BUILDING_SAAS, 0.4, logo=logo).digest()
+
+    assert compose(scenes, BUILDING_SAAS, 0.4, logo=logo).digest() == base
+    assert compose(scenes, BUILDING_SAAS, 0.4, logo=replace(logo, size="small")).digest() != base
+    other = VideoLogo(media_key="logos/def.png")
+    assert compose(scenes, BUILDING_SAAS, 0.4, logo=other).digest() != base
+    assert compose(scenes, BUILDING_SAAS, 0.4).digest() != base
+    assert 'id="logo"' not in compose_scene(scenes, 1, BUILDING_SAAS, 0.4).files["index.html"]
+    with pytest.raises(ValueError, match="not both or neither"):
+        VideoLogo()

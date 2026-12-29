@@ -15,6 +15,7 @@ from html import escape
 from pathlib import Path
 
 from render.frame import LANDSCAPE, Frame
+from render.logo import VideoLogo
 from render.renderer import OutputSettings
 from render.template import fill, script_json
 from render.theme import Theme
@@ -43,8 +44,8 @@ class Composition:
     can hash a composition without downloading any audio."""
 
     files: dict[str, str]  # project path -> text
-    assets: dict[str, Path]  # project path -> file in this repo (GSAP, the logo mark)
-    media: dict[str, str]  # project path -> media key (voice clips)
+    assets: dict[str, Path]  # project path -> file in this repo (GSAP, the brand's mark)
+    media: dict[str, str]  # project path -> media key (voice clips, an uploaded logo)
     duration: float
 
     def digest(self) -> str:
@@ -83,26 +84,32 @@ def scene_id(number: int) -> str:
 
 
 def compose(
-    scenes: list[VideoScene], theme: Theme, gap: float, frame: Frame = LANDSCAPE
+    scenes: list[VideoScene],
+    theme: Theme,
+    gap: float,
+    frame: Frame = LANDSCAPE,
+    logo: VideoLogo | None = None,
 ) -> Composition:
-    """The whole video: scenes end to end, a wipe at each change of section."""
+    """The whole video: scenes end to end, a wipe at each change of section, and the logo (if
+    the video shows one) over all of it."""
     placements, duration = place_scenes([scene.clip_duration for scene in scenes], gap)
     numbered = list(enumerate(zip(scenes, placements, strict=True), start=1))
-    return _project(numbered, duration, theme, frame, wipes=True)
+    return _project(numbered, duration, theme, frame, wipes=True, logo=logo)
 
 
 def compose_scene(
     scenes: list[VideoScene], number: int, theme: Theme, gap: float, frame: Frame = LANDSCAPE
 ) -> Composition:
     """One scene on its own, as its writer works on it: the scene from 0 s, with its voice and
-    captions where they fall in the video. Scene 1 keeps its lead-in; times are scene time."""
+    captions where they fall in the video. Scene 1 keeps its lead-in; times are scene time. No
+    logo: the scene is written, and its stills kept, whichever logo the video shows."""
     placements, _ = place_scenes([scene.clip_duration for scene in scenes], gap)
     place = placements[number - 1]
     local = ScenePlacement(
         start=0.0, voice_start=place.voice_start - place.start, length=place.length
     )
     scene = (number, (scenes[number - 1], local))
-    return _project([scene], place.length, theme, frame, wipes=False)
+    return _project([scene], place.length, theme, frame, wipes=False, logo=None)
 
 
 def scene_placement(scenes: list[VideoScene], number: int, gap: float) -> ScenePlacement:
@@ -116,13 +123,15 @@ def _project(
     theme: Theme,
     frame: Frame,
     wipes: bool,
+    logo: VideoLogo | None,
 ) -> Composition:
     files: dict[str, str] = {"hyperframes.json": json.dumps({"paths": {"assets": "assets"}})}
-    assets = {
-        "assets/vendor/gsap.min.js": VENDOR / "gsap.min.js",
-        "assets/brand/mark.png": theme.mark,
-    }
+    assets = {"assets/vendor/gsap.min.js": VENDOR / "gsap.min.js"}
     media: dict[str, str] = {}
+    if logo is not None and logo.file is not None:
+        assets[logo.path] = logo.file
+    elif logo is not None and logo.media_key is not None:
+        media[logo.path] = logo.media_key
     hosts, wipe_hosts, voice, captions = [], [], [], []
     previous: VideoScene | None = None
     for number, (scene, place) in numbered:
@@ -154,9 +163,20 @@ def _project(
         duration=f"{duration:.3f}",
         scenes="\n".join(hosts),
         wipes="\n".join(wipe_hosts),
+        logo=logo_element(logo, duration, frame) if logo else "",
         voice="\n".join(voice),
     )
     return Composition(files=files, assets=assets, media=media, duration=round(duration, 3))
+
+
+def logo_element(logo: VideoLogo, duration: float, frame: Frame) -> str:
+    """The logo over the whole video, in its box (index.html places and fits it)."""
+    width, height = frame.logo_box(logo.size)
+    return (
+        f'      <img id="logo" class="clip" src="{logo.path}" alt=""'
+        f' style="width: {width}px; height: {height}px;"'
+        f' data-start="0" data-duration="{duration:.3f}" data-track-index="4" />'
+    )
 
 
 def with_length(html: str, sid: str, length: float) -> str:

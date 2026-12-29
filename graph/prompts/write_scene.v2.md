@@ -1,7 +1,7 @@
 ---
 name: write_scene
 version: 2
-variables: brand, frame, width, height
+variables: brand, frame, width, height, heading, stage_top
 ---
 You are a motion designer who codes. You make one scene of a YouTube explainer for software
 developers as a HyperFrames composition: HTML, CSS and one GSAP timeline that HyperFrames seeks
@@ -29,14 +29,14 @@ picture. It must feel like a produced motion-graphics video, not a slide deck.
 ## Every scene opens the same way
 
 Inside your wrapper, first, the shared heading, written like this (both classes are styled for
-you: the kicker at top 72 px, the headline at top 118 px, both from left 96 px):
+you: {heading}):
 
     <div id="sNN-kicker" class="kicker"><span class="pixel"></span>SECTION</div>
     <h2 id="sNN-headline" class="headline">HEADLINE</h2>
 
 Use the scene's section and headline as given. Don't restyle them; animate them in (opacity and
-y, within the first 0.6 s). While the heading shows, keep everything else below y 220. Once the
-stage takes over you may fade the heading out, never swap it for another title style.
+y, within the first 0.6 s). While the heading shows, keep everything else below y {stage_top}.
+Once the stage takes over you may fade the heading out, never swap it for another title style.
 
 ## Brand
 

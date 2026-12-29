@@ -1,14 +1,17 @@
 """The video's frame: 16:9 for a long video, 9:16 for a short.
 
-A frame says where scenes may draw, where the captions sit and where the channel mark goes. The
-templates read its `layout` as CSS variables, and the scene writer is told it in words
-(`described`). The portrait frame keeps clear of what the phone's app draws on top: icons across
-the top, buttons down the right edge, and the title and description over the bottom.
+A frame says where scenes may draw, where the captions sit and how big the logo is at each size
+(top right, render/logo.py). The templates read its `layout` as CSS variables, and the scene writer
+is told it in words (`described`, `heading`). The portrait frame keeps clear of what the phone's
+app draws on top: icons across the top, buttons down the right edge, and the title and description
+over the bottom.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
+
+from render.logo import LogoSize
 
 Orientation = Literal["landscape", "portrait"]
 
@@ -20,7 +23,9 @@ class Frame:
     height: int
     content: tuple[int, int, int, int]  # left, top, right, bottom: where scenes draw
     captions: tuple[int, int]  # the captions band: its top and bottom
-    mark_corner: tuple[int, int]  # the channel mark sits right of this x and above this y
+    # The logo's box at each size (most width, height): it sits at logo-top, logo-right.
+    logo_boxes: Mapping[LogoSize, tuple[int, int]]
+    stage_top: int  # while the heading shows, a scene draws below this y
     least_text: int  # the smallest text a scene may use, in px
     grid: tuple[int, int]  # section wipe cells across and down, 120 px each
     layout: Mapping[str, int]  # px values the templates read as CSS variables (--name)
@@ -33,17 +38,34 @@ class Frame:
     def css_variables(self) -> str:
         return "\n".join(f"        --{name}: {px}px;" for name, px in self.layout.items())
 
+    def logo_box(self, size: LogoSize) -> tuple[int, int]:
+        return self.logo_boxes[size]
+
+    @property
+    def logo_corner(self) -> tuple[int, int]:
+        """The corner the logo may fill at its largest: right of this x and above this y."""
+        width = max(box[0] for box in self.logo_boxes.values())
+        height = max(box[1] for box in self.logo_boxes.values())
+        return self.width - self.layout["logo-right"] - width, self.layout["logo-top"] + height
+
+    def heading(self) -> str:
+        """Where the template puts a scene's heading, for the scene writer's prompt."""
+        return (
+            f"the kicker at top {self.layout['kicker-top']} px, the headline at top "
+            f"{self.layout['headline-top']} px, both from left {self.layout['edge']} px"
+        )
+
     def described(self) -> str:
         """The frame, for the scene writer's prompt."""
         left, top, right, bottom = self.content
         band_top, band_bottom = self.captions
-        corner_x, corner_y = self.mark_corner
+        corner_x, corner_y = self.logo_corner
         text = (
             f"{self.width}×{self.height} ({self.ratio}). Keep everything inside x {left}–{right} "
             f"and y {top}–{bottom}. The band y {band_top}–{band_bottom} holds the captions, drawn "
             "by another layer on top: put nothing there. The top-right corner "
-            f"(x > {corner_x}, y < {corner_y}) holds the channel mark: leave it empty. Text is at "
-            f"least {self.least_text} px, with contrast at least 4.5:1 against what is directly "
+            f"(x > {corner_x}, y < {corner_y}) holds the channel's logo: leave it empty. Text is "
+            f"at least {self.least_text} px, with contrast at least 4.5:1 against what is directly "
             "behind it. Text never overflows its box."
         )
         return f"{text}\n\n{self.notes}" if self.notes else text
@@ -55,14 +77,15 @@ LANDSCAPE = Frame(
     height=1080,
     content=(96, 54, 1824, 880),
     captions=(880, 1010),
-    mark_corner=(1700, 160),
+    # Medium fits a square mark at 72 px, as before; a wordmark is held to the box's width.
+    logo_boxes={"small": (220, 52), "medium": (280, 72), "large": (340, 96)},
+    stage_top=220,
     least_text=28,
     grid=(16, 9),
     layout={
         "edge": 96,
-        "mark-top": 60,
-        "mark-right": 72,
-        "mark-size": 72,
+        "logo-top": 60,
+        "logo-right": 72,
         "kicker-top": 72,
         "kicker-size": 28,
         "headline-top": 118,
@@ -86,14 +109,15 @@ PORTRAIT = Frame(
     height=1920,
     content=(72, 260, 936, 1300),
     captions=(1340, 1580),
-    mark_corner=(880, 330),
+    # Below the app's icons, above the kicker: a wide logo stays clear of the heading.
+    logo_boxes={"small": (200, 48), "medium": (260, 64), "large": (320, 80)},
+    stage_top=480,  # a two-line headline ends near y 460
     least_text=36,
     grid=(9, 16),
     layout={
         "edge": 72,
-        "mark-top": 200,
-        "mark-right": 72,
-        "mark-size": 64,
+        "logo-top": 200,
+        "logo-right": 72,
         "kicker-top": 260,
         "kicker-size": 36,
         "headline-top": 310,

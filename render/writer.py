@@ -150,6 +150,8 @@ def scene_rules(theme: Theme, frame: Frame = LANDSCAPE) -> str:
         frame=frame.described(),
         width=str(frame.width),
         height=str(frame.height),
+        heading=frame.heading(),
+        stage_top=str(frame.stage_top),
     )
 
 

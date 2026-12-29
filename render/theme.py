@@ -36,7 +36,7 @@ class Theme:
     # Fonts HyperFrames bundles, so a render needs no font download.
     display_font: str
     mono_font: str
-    mark: Path  # the logo mark, shown small in a corner
+    mark: Path  # the brand's built-in logo, top right on a video that shows no other
 
     def css_variables(self) -> str:
         """The theme as CSS custom properties, which every scene file reads."""
