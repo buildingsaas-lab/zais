@@ -6,9 +6,17 @@ from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.config import Settings
-from api.db.models import Clip, JobKind, Render, RenderBackend, Scene, Video
+from api.db.models import Clip, JobKind, Logo, Render, RenderBackend, Scene, Video
 from api.deps import Media, RedisClient, Session
 from api.jobs import latest_video_job, start_job
+from api.logos import (
+    all_logos,
+    chosen_logo,
+    logo_box,
+    logo_out,
+    shown_logo,
+    video_logo,
+)
 from api.render import (
     MAX_TRIES,
     blockers,
@@ -133,6 +141,8 @@ async def save_render_settings(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The Remotion backend isn't set up yet"
         )
+    if isinstance(body.logo, uuid.UUID) and await session.get(Logo, body.logo) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="That logo is gone")
     video.render_settings = body.model_dump(mode="json")
     await session.commit()
     return await render_view(session, video, media, request.app.state.settings)
@@ -178,7 +188,11 @@ async def render_view(
     voice, render_config = voice_settings(video), render_settings(video)
     ready = render_scenes(scenes, clips, voice)
     frame = frame_of(video)
-    key = current_key(composition_of(ready, voice, frame) if ready else None, render_config, frame)
+    logo = await chosen_logo(session, render_config)
+    in_video = video_logo(logo, render_config.logo_size)
+    key = current_key(
+        composition_of(ready, voice, frame, in_video) if ready else None, render_config, frame
+    )
     scene_job = await latest_video_job(session, video.id, JobKind.WRITE_SCENES)
     render_job = await latest_video_job(session, video.id, JobKind.RENDER)
     render = await latest_render(session, video.id)
@@ -201,6 +215,9 @@ async def render_view(
         scene_job=JobSummary.model_validate(scene_job) if scene_job else None,
         render_job=JobSummary.model_validate(render_job) if render_job else None,
         settings=render_config,
+        logo=shown_logo(logo),
+        logo_box=logo_box(frame, render_config.logo_size),
+        logos=[logo_out(each, media) for each in await all_logos(session)],
         scenes=[
             render_scene(scene, clips.get(scene.id), voice, keys[scene.id], starts, media)
             for scene in scenes

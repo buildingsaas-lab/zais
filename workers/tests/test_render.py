@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from api.db.models import (
     Job,
     JobKind,
+    Logo,
     Render,
     Scene,
     SceneVisual,
@@ -489,3 +490,71 @@ async def test_the_same_composition_is_reused_not_rendered_again(
         first.object_key,
     )
     assert titles(second) == ["Voice synced", "Reused a render"]
+
+
+async def test_a_new_default_logo_makes_the_render_stale_and_the_next_one_shows_it(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    written: Video,
+    renderer: FakeRenderer,
+    store: MemoryStore,
+) -> None:
+    await run(sessionmaker, redis, services, written, JobKind.RENDER)
+    assert 'src="assets/brand/logo.png"' in renderer.checked[-1]  # the brand's mark
+    await store.put("logos/abc.webp", b"RIFF....WEBP", "image/webp")
+    async with sessionmaker() as session:
+        session.add(
+            Logo(
+                name="Wordmark",
+                file_hash="abc",
+                object_key="logos/abc.webp",
+                content_type="image/webp",
+                is_default=True,
+            )
+        )
+        await session.commit()
+
+    stale = await stage(sessionmaker, written)
+    job = await run(sessionmaker, redis, services, written, JobKind.RENDER)
+
+    first, second = await renders(sessionmaker, written)
+    assert stale == Status.NEEDS_YOU
+    assert (job.status, renderer.renders) == (Status.DONE, 2)
+    assert second.composition_hash != first.composition_hash
+    assert 'src="assets/brand/logo.webp"' in renderer.checked[-1]
+    assert "width: 280px; height: 72px;" in renderer.checked[-1]
+    assert await stage(sessionmaker, written) == Status.DONE
+
+
+async def test_a_logo_whose_file_is_gone_is_skipped_and_the_video_still_renders(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    redis: Redis,
+    services: Services,
+    written: Video,
+    renderer: FakeRenderer,
+) -> None:
+    async with sessionmaker() as session:
+        session.add(
+            Logo(
+                name="Wordmark",
+                file_hash="gone",
+                object_key="logos/gone.png",  # not in the media store
+                content_type="image/png",
+                is_default=True,
+            )
+        )
+        await session.commit()
+
+    job = await run(sessionmaker, redis, services, written, JobKind.RENDER)
+
+    (render,) = await renders(sessionmaker, written)
+    assert (job.status, render.status, render.stop_reason) == (
+        Status.DONE,
+        Status.DONE,
+        "passed on try 1",
+    )
+    assert titles(render) == ["Voice synced", "Logo skipped", "Try 1 rendering", "Try 1 passed"]
+    assert "logos/gone.png" in render.critic_log[1]["detail"]
+    assert 'id="logo"' not in renderer.checked[-1]
+    assert await stage(sessionmaker, written) == Status.NEEDS_YOU  # out of date: no logo in it

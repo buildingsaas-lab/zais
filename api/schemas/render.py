@@ -9,8 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.db.models import RenderBackend
 from api.schemas.jobs import JobSummary
+from api.schemas.logos import LogoBox, LogoOut, ShownLogo
 from api.status import Status
 from graph.schemas import SceneVisual
+from render.logo import LogoSize
 from voice.timestamps import WordTiming
 
 
@@ -23,6 +25,9 @@ class RenderSettings(BaseModel):
     quality: Literal["draft", "standard", "high"] = "standard"
     fps: Literal[30, 60] = 30
     resolution: Literal["1080p", "4k"] = "1080p"
+    # The logo top right: the default logo, the brand's mark, none, or an uploaded logo's id.
+    logo: Literal["default", "mark", "none"] | uuid.UUID = "default"
+    logo_size: LogoSize = "medium"
 
 
 # missing: never written; stale: written for a narration or clip that has since changed.
@@ -79,6 +84,9 @@ class RenderView(BaseModel):
     scene_job: JobSummary | None
     render_job: JobSummary | None
     settings: RenderSettings
+    logo: ShownLogo  # what `settings.logo` comes to
+    logo_box: LogoBox  # where it goes, at `settings.logo_size`
+    logos: list[LogoOut]  # every uploaded logo, to pick from
     scenes: list[RenderScene]
     render: RenderOut | None
     to_write: int  # scenes that can be written and are missing or stale

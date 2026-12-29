@@ -4,7 +4,8 @@ Each try: write the HyperFrames project, run its check, render, then check the f
 in a scene's file go back to the scene's writer, with the errors, and the scene as it comes back
 is saved (so the fix stays); then the try repeats. Errors outside the scenes stop the loop. At
 most 3 tries, and the reason the loop stopped is recorded. A composition rendered before is
-reused, not rendered again.
+reused, not rendered again. An uploaded logo whose file can't be downloaded is left out: the video
+renders without it, the critic log says so, and the render shows as out of date.
 """
 
 import asyncio
@@ -15,6 +16,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from api.db.models import Render, Scene, Topic, Video
+from api.logos import LOGO_KEY_PREFIX, chosen_logo, video_logo
 from api.render import (
     MAX_TRIES,
     blockers,
@@ -46,6 +48,10 @@ POLL_SECONDS = 3  # how often a running render looks for a cancel
 
 class CriticStopped(Exception):
     """The critic loop stopped without a good video; the reason is on the render."""
+
+
+class LogoUnavailable(Exception):
+    """The video's uploaded logo couldn't be downloaded from the media store."""
 
 
 async def render_video(ctx: JobContext) -> None:
@@ -108,7 +114,18 @@ async def _critic_loop(
 ) -> None:
     """Check, fix and render, at most MAX_TRIES times."""
     folder = ctx.services.work_dir / str(video.id)
-    downloaded = await _download(ctx, composition, folder / "media")
+    with_logo = True
+    try:
+        downloaded = await _download(ctx, composition, folder / "media")
+    except LogoUnavailable as missing:
+        with_logo = False
+        composition, render.composition_hash = await _compose(ctx, video, scenes, with_logo)
+        detail = (
+            f"Its file ({missing}) couldn't be downloaded, so this render has no logo. Upload the "
+            "logo again, or pick another, then render again."
+        )
+        await _note(ctx, render, Status.NEEDS_YOU, "Logo skipped", detail)
+        downloaded = await _download(ctx, composition, folder / "media")
     output = output_settings(render_settings(video), frame_of(video))
     for attempt in range(1, MAX_TRIES + 1):
         render.attempt = attempt
@@ -123,7 +140,7 @@ async def _critic_loop(
             if attempt == MAX_TRIES:
                 await _stop(ctx, render, f"Stopped after {MAX_TRIES} tries: {_found(report)}")
             await _fix(ctx, video, scenes, render, report, attempt)
-            composition, render.composition_hash = await _compose(ctx, video, scenes)
+            composition, render.composition_hash = await _compose(ctx, video, scenes, with_logo)
             continue
         await _note(ctx, render, Status.RUNNING, f"Try {attempt} rendering", _warnings(report))
         await _render(ctx, ctx.services.renderer, project, folder / "video.mp4", output)
@@ -133,25 +150,36 @@ async def _critic_loop(
         return
 
 
-async def _compose(ctx: JobContext, video: Video, scenes: list[Scene]) -> tuple[Composition, str]:
+async def _compose(
+    ctx: JobContext, video: Video, scenes: list[Scene], with_logo: bool = True
+) -> tuple[Composition, str]:
     clips = await latest_clips(ctx.session, scenes)
     voice = voice_settings(video)
     ready = render_scenes(scenes, clips, voice)
     if ready is None:
         raise ValueError(blockers(scenes, clips, voice)[0])
-    frame = frame_of(video)
-    composition = composition_of(ready, voice, frame)
-    return composition, composition_key(composition, render_settings(video), frame)
+    frame, settings = frame_of(video), render_settings(video)
+    choice = await chosen_logo(ctx.session, settings) if with_logo else None
+    logo = video_logo(choice, settings.logo_size)
+    composition = composition_of(ready, voice, frame, logo)
+    return composition, composition_key(composition, settings, frame)
 
 
 async def _download(ctx: JobContext, composition: Composition, folder: Path) -> dict[str, Path]:
-    """Each voice clip once, named by its media key (the same clip may serve two scenes)."""
+    """Each voice clip and the logo once, named by its media key (the same clip may serve two
+    scenes)."""
     folder.mkdir(parents=True, exist_ok=True)
     files = {}
     for key in set(composition.media.values()):
         files[key] = folder / Path(key).name
-        if not files[key].exists():
+        if files[key].exists():
+            continue
+        try:
             await ctx.services.media.get(key, files[key])
+        except Exception as error:
+            if key.startswith(LOGO_KEY_PREFIX):
+                raise LogoUnavailable(key) from error
+            raise
     return files
 
 

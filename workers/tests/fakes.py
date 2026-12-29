@@ -20,3 +20,6 @@ class MemoryStore:
 
     def link(self, key: str) -> str:
         return f"memory://{key}"
+
+    async def delete(self, key: str) -> None:
+        self.objects.pop(key, None)

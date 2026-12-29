@@ -1,6 +1,6 @@
-"""The media store: voiceover clips and renders now, library media later. S3, served by RustFS
-locally. Objects are named by what they hold (e.g. `clips/<cache key>.wav`), so writing the same
-thing twice is harmless."""
+"""The media store: voiceover clips, renders and logos now, library media later. S3, served by
+RustFS locally. Objects are named by what they hold (e.g. `clips/<cache key>.wav`), so writing the
+same thing twice is harmless."""
 
 import asyncio
 from pathlib import Path
@@ -28,6 +28,10 @@ class MediaStore(Protocol):
 
     def link(self, key: str) -> str:
         """A URL the browser can play or download the object from, for a limited time."""
+        ...
+
+    async def delete(self, key: str) -> None:
+        """Remove an object; one that isn't there is fine."""
         ...
 
 
@@ -71,6 +75,9 @@ class S3Store:
 
     async def get(self, key: str, path: Path) -> None:
         await asyncio.to_thread(self._client.download_file, self.bucket, key, str(path))
+
+    async def delete(self, key: str) -> None:
+        await asyncio.to_thread(self._client.delete_object, Bucket=self.bucket, Key=key)
 
     def link(self, key: str) -> str:
         # Signed locally, no request: cheap enough to make for every clip on every page view.

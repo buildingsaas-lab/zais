@@ -3,8 +3,8 @@
 A scene is written for its narration, its clip and where its voice starts (its key, below): a new
 narration or clip makes it stale until it is written again. A render is current while
 hash(composition) of the scenes as they are now matches the one it was made from. The API
-composes in memory (no audio is downloaded: clips are named by their content-hashed media key),
-so any edit to a scene, its clip or the render settings makes the render stale.
+composes in memory (no audio or logo is downloaded: both are named by their content-hashed media
+key), so any edit to a scene, its clip, the logo or the render settings makes the render stale.
 """
 
 import hashlib
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import Clip, Job, JobKind, Render, Scene, StopReason, Video
 from api.jobs import latest_video_job
+from api.logos import chosen_logo, video_logo
 from api.schemas.render import RenderSettings, VisualState
 from api.schemas.voiceover import VoiceSettings
 from api.status import Status
@@ -30,6 +31,7 @@ from api.voiceover import (
 from render.composition import Composition, VideoScene, compose, render_key
 from render.frame import Frame, frame_for
 from render.hyperframes_backend import VERSION
+from render.logo import VideoLogo
 from render.renderer import OutputSettings
 from render.theme import BUILDING_SAAS
 from render.timing import LEAD_IN
@@ -157,8 +159,10 @@ def render_scenes(
     return ready
 
 
-def composition_of(scenes: list[VideoScene], voice: VoiceSettings, frame: Frame) -> Composition:
-    return compose(scenes, BUILDING_SAAS, gap=voice.scene_gap_ms / 1000, frame=frame)
+def composition_of(
+    scenes: list[VideoScene], voice: VoiceSettings, frame: Frame, logo: VideoLogo | None
+) -> Composition:
+    return compose(scenes, BUILDING_SAAS, gap=voice.scene_gap_ms / 1000, frame=frame, logo=logo)
 
 
 def composition_key(composition: Composition, settings: RenderSettings, frame: Frame) -> str:
@@ -216,13 +220,14 @@ async def render_stage(session: AsyncSession, video: Video) -> Status:
     clips = await latest_clips(session, scenes)
     voice = voice_settings(video)
     ready = render_scenes(scenes, clips, voice)
-    frame = frame_of(video)
-    composition = composition_of(ready, voice, frame) if ready else None
+    frame, settings = frame_of(video), render_settings(video)
+    logo = video_logo(await chosen_logo(session, settings), settings.logo_size)
+    composition = composition_of(ready, voice, frame, logo) if ready else None
     return render_status(
         approved=script_approved(scenes),
         scene_job=await latest_video_job(session, video.id, JobKind.WRITE_SCENES),
         render_job=await latest_video_job(session, video.id, JobKind.RENDER),
         render=await latest_render(session, video.id),
-        key=current_key(composition, render_settings(video), frame),
+        key=current_key(composition, settings, frame),
         scenes_ready=ready is not None,
     )

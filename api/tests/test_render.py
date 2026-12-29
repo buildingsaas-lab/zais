@@ -57,6 +57,8 @@ def test_nothing_is_written_or_rendered_before_the_script_is_approved(
         "quality": "standard",
         "fps": 30,
         "resolution": "1080p",
+        "logo": "default",
+        "logo_size": "medium",
     }
     assert view["writers"] == ["claude-code:claude-opus-5-5", "anthropic:claude-opus-5-5"]
     assert (written.status_code, written.json()["detail"]) == (409, "Approve the script first")
@@ -203,7 +205,14 @@ def test_render_settings_are_saved_but_remotion_is_not_set_up(
     client: TestClient, db: psycopg.Connection
 ) -> None:
     video_id, _ = ready_to_write(db)
-    high = {"backend": "hyperframes", "quality": "high", "fps": 60, "resolution": "4k"}
+    high = {
+        "backend": "hyperframes",
+        "quality": "high",
+        "fps": 60,
+        "resolution": "4k",
+        "logo": "mark",
+        "logo_size": "small",
+    }
 
     saved = client.put(f"/videos/{video_id}/render/settings", json=high)
     remotion = client.put(f"/videos/{video_id}/render/settings", json={"backend": "remotion"})

@@ -1,5 +1,6 @@
 """All DB models. Importing this package registers every table on `Base.metadata`."""
 
+from api.db.models.brand import Logo
 from api.db.models.jobs import Job, JobKind, StopReason
 from api.db.models.library import AssetUsage, CueRole, LibraryAsset, LibraryKind
 from api.db.models.media import Asset, Clip, Platform, Render, RenderBackend, VoiceProvider
@@ -25,6 +26,7 @@ __all__ = [
     "JobKind",
     "LibraryAsset",
     "LibraryKind",
+    "Logo",
     "Platform",
     "Render",
     "RenderBackend",
