@@ -33,6 +33,7 @@ NODES = [
     "research_worker",
     "fact_check",
     "plan_episodes",
+    "plan_shorts",
     "write_script",
     "check_coverage",
     "pick_shorts",
@@ -191,3 +192,44 @@ async def test_the_models_pick_shorts_and_write_one_for_9_16(models: ConfiguredM
     assert short_state.next == ("review_script",), "a short waits for its own review"
     assert 2 <= len(written) <= 4 and SHORT_WORDS[0] <= words <= SHORT_WORDS[1]
     assert "shorts" not in short_state.values or not short_state.values["shorts"]
+
+
+async def test_the_models_plan_a_shorts_only_topic_and_write_a_short(
+    models: ConfiguredModels,
+) -> None:
+    """Shorts only: researched as usual, then up to 3 stand-alone shorts, one written for 9:16."""
+    topic_graph = build_topic_graph(InMemorySaver(serde=serializer()))
+    topic_config: Any = {"configurable": {"thread_id": "shorts-only"}}
+    research = GraphContext(models=models, research=FakeResearch(text=F_STRINGS))
+    shorts_only = topic("What is a Python f-string").model_copy(update={"shorts_only": True})
+
+    planned = await topic_graph.ainvoke({"topic": shorts_only}, topic_config, context=research)
+
+    assert planned["decision"].format == "shorts" and "episodes" not in planned
+    ideas = planned["short_ideas"]
+    assert 1 <= len(ideas) <= MAX_SHORTS
+
+    script_graph = build_script_graph(InMemorySaver(serde=serializer()))
+    short_config: Any = {"configurable": {"thread_id": "stand-alone"}}
+    short = F_STRING_VIDEO.model_copy(
+        update={
+            "video_id": "llm-stand-alone",
+            "title": ideas[0].title,
+            "format": "short",
+            "outcomes": [ideas[0].idea],
+            "outline": [SHORT_SECTION],
+            "short": ideas[0],
+            "stand_alone": True,
+        }
+    )
+    context = ScriptContext(models=models, style_guide=load_style_guide())
+    await script_graph.ainvoke(
+        {"video": short, "facts": F_STRING_FACTS}, short_config, context=context
+    )
+    state = await script_graph.aget_state(short_config)
+    written = state.values["scenes"]
+    words = sum(len(scene.narration.split()) for scene in written)
+
+    assert state.next == ("review_script",), "a short waits for its own review"
+    assert 2 <= len(written) <= 4 and SHORT_WORDS[0] <= words <= SHORT_WORDS[1]
+    assert not any("full video" in scene.narration.lower() for scene in written)

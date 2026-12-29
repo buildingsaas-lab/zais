@@ -16,6 +16,7 @@ from graph.schemas import (
     ResearchQuestion,
     ScriptFact,
     ScriptScene,
+    ShortIdea,
     ShortPlan,
     TokenUsage,
     TopicAssessment,
@@ -38,6 +39,7 @@ class TopicState(TypedDict, total=False):
     checks: list[FactCheck]  # fact_check, then recheck_flagged; one per fact, same order
     fact_check_note: str  # why the fact check stopped
     episodes: EpisodePlan  # plan_episodes
+    short_ideas: list[ShortIdea]  # plan_shorts, for a shorts-only topic (instead of episodes)
     # Tokens each LLM call used; the worker charges each node's share to the job.
     usage: Annotated[list[TokenUsage], add]
 

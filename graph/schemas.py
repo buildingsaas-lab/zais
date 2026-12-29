@@ -21,6 +21,8 @@ class TopicInput(BaseModel):
     brief: str = ""
     audience: str
     target_minutes: int = Field(ge=5, le=120, description="Target length of one video")
+    # Only stand-alone 9:16 shorts, no long video: the analysis plans shorts, not episodes.
+    shorts_only: bool = False
 
 
 # ── Topic analysis ───────────────────────────────────────────────────────────
@@ -57,7 +59,10 @@ class DecisionSignal(BaseModel):
 
 
 class TopicDecision(BaseModel):
-    format: Literal["single", "series"]
+    """Single video or series, by the rubric; or shorts, when the person asked for shorts only
+    (then `videos` is the most shorts the plan may have, and there is no rubric)."""
+
+    format: Literal["single", "series", "shorts"]
     videos: int = Field(ge=1, le=6)
     reason: str
     total_score: float = Field(ge=0, le=1)
@@ -168,16 +173,22 @@ VideoFormat = Literal["long", "short"]
 MAX_SHORTS = 3
 
 
-class ShortPlan(BaseModel):
-    """A moment of a long video's script that works on its own as a vertical short."""
+class ShortIdea(BaseModel):
+    """What a vertical short is: its one idea and the hook it opens on. A stand-alone short (a
+    shorts-only topic) is planned as this, from the topic's checked facts."""
 
     title: str = Field(max_length=60)
     hook: str = Field(max_length=200, description="The first line spoken, one sentence")
     idea: str = Field(max_length=300, description="The one idea the short gets across")
+    why: str = Field(max_length=300, description="Why it works on its own")
+
+
+class ShortPlan(ShortIdea):
+    """A moment of a long video's script that works on its own as a vertical short."""
+
     scenes: list[int] = Field(
         min_length=1, max_length=4, description="The numbers of the script's scenes it comes from"
     )
-    why: str = Field(max_length=300, description="Why this moment works on its own")
 
 
 class ShortPlans(BaseModel):
@@ -186,10 +197,17 @@ class ShortPlans(BaseModel):
     shorts: list[ShortPlan] = Field(min_length=1, max_length=MAX_SHORTS)
 
 
+class ShortIdeas(BaseModel):
+    """A shorts-only topic's plan: the ideas for its shorts, the strongest first."""
+
+    shorts: list[ShortIdea] = Field(min_length=1, max_length=MAX_SHORTS)
+
+
 class VideoInput(BaseModel):
     """What the script graph is given about the video to write. A long video with `shorts` also
-    gets its shorts picked; a short has its `short` plan and the long script's `excerpt` (the
-    narration of the scenes it comes from), and `title` is the long video's."""
+    gets its shorts picked. A short has its `short` plan; one made from a long video also has the
+    long script's `excerpt` (the narration of the scenes it comes from), and `title` is the long
+    video's. A `stand_alone` short (a shorts-only topic) has no long video: `title` is its own."""
 
     topic_id: str
     video_id: str
@@ -201,7 +219,8 @@ class VideoInput(BaseModel):
     outline: list[str]
     format: VideoFormat = "long"
     shorts: bool = False
-    short: ShortPlan | None = None
+    short: ShortIdea | None = None
+    stand_alone: bool = False
     excerpt: list[str] = Field(default_factory=list)
 
 

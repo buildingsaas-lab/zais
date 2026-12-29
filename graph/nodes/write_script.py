@@ -1,5 +1,6 @@
 """Node: write the script one outline section at a time, from the topic's supported facts. A
-short is one section, written from its plan and the long script's narration it comes from.
+short is one section, written from its plan: from the long script's narration it comes from, or,
+for a stand-alone short (a shorts-only topic), from the facts alone.
 
 Asked to revise, it rewrites each section from the reviewer's current draft and note.
 """
@@ -19,7 +20,7 @@ from graph.schemas import (
     ScriptFact,
     ScriptScene,
     ScriptSection,
-    ShortPlan,
+    ShortIdea,
     TokenUsage,
     VideoInput,
 )
@@ -29,7 +30,7 @@ from graph.tracing import run_name
 
 NODE = "write_script"
 PROMPT = load_prompt("write_section", version=2)
-SHORT_PROMPT = load_prompt("write_short", version=1)
+SHORT_PROMPT = load_prompt("write_short", version=2)
 THINK = False  # the media spike: 1.7× the time with no gain for the script writer
 WORDS_PER_MINUTE = 150
 SCENE_WORDS = (30, 160)
@@ -191,7 +192,7 @@ async def write_script(state: ScriptState, runtime: Runtime[ScriptContext]) -> S
 
 
 async def write_short(
-    state: ScriptState, runtime: Runtime[ScriptContext], short: ShortPlan
+    state: ScriptState, runtime: Runtime[ScriptContext], short: ShortIdea
 ) -> ScriptUpdate:
     """A short's script: one section of 2 to 4 scenes, opening on its hook."""
     video, facts = state["video"], state["facts"]
@@ -224,7 +225,7 @@ async def write_short(
 
 def short_prompt(
     video: VideoInput,
-    short: ShortPlan,
+    short: ShortIdea,
     facts: list[ScriptFact],
     style_guide: str,
     note: str,
@@ -232,14 +233,37 @@ def short_prompt(
 ) -> str:
     return SHORT_PROMPT.render(
         style_guide=style_guide,
-        topic_title=video.topic_title,
-        video_title=video.title,
+        origin=short_origin(video),
         audience=video.audience,
         title=short.title,
         hook=short.hook,
         idea=short.idea,
         why=short.why,
-        excerpt="\n\n".join(video.excerpt) or "(none)",
         facts=number_facts(facts),
+        ending=short_ending(video),
         changes=requested_changes(note, current),
+    )
+
+
+def short_origin(video: VideoInput) -> str:
+    """Where a short comes from: its long video and the narration it reuses, or nothing else."""
+    if video.stand_alone:
+        return (
+            f"It stands on its own: there is no long video. Topic: {video.topic_title}. Explain "
+            "the idea fully here, from the facts below."
+        )
+    excerpt = "\n\n".join(video.excerpt) or "(none)"
+    return (
+        f'It comes from the YouTube video "{video.title}" (series: {video.topic_title}).\n\n'
+        "The video's narration it comes from. Reuse its explanation, not its wording, and nothing "
+        f"that points to other parts of the video:\n{excerpt}"
+    )
+
+
+def short_ending(video: VideoInput) -> str:
+    if video.stand_alone:
+        return "End on a line that lands the idea. Don't point to a longer video: there isn't one."
+    return (
+        "End on a line that lands the idea, then say in a few words that the full video is on "
+        "the channel."
     )

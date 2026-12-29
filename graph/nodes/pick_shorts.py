@@ -5,7 +5,7 @@ short video of each, with its own script and review. A failed pick doesn't stop 
 it goes to review with a note.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from langchain_core.messages import HumanMessage
 from langgraph.runtime import Runtime
@@ -13,7 +13,7 @@ from langgraph.runtime import Runtime
 from api.schemas.jobs import LogEvent
 from graph.llm import StructuredOutputError, ask_structured
 from graph.prompts import load_prompt
-from graph.schemas import MAX_SHORTS, ScriptScene, ShortPlans
+from graph.schemas import MAX_SHORTS, ScriptScene, ShortIdea, ShortPlans
 from graph.script_text import words
 from graph.state import ScriptContext, ScriptState, ScriptUpdate
 from graph.tracing import run_name
@@ -31,20 +31,29 @@ def numbered(scenes: list[ScriptScene]) -> str:
     )
 
 
+def idea_problems(shorts: Sequence[ShortIdea]) -> list[str]:
+    """Short hooks and no repeats, for picked moments and planned shorts alike."""
+    problems = [
+        f"short {n}'s hook is over {HOOK_WORDS} words"
+        for n, short in enumerate(shorts, start=1)
+        if words(short.hook) > HOOK_WORDS
+    ]
+    titles = [short.title.casefold() for short in shorts]
+    if len(set(titles)) < len(titles):
+        problems.append("two shorts have the same title: pick different ideas")
+    return problems
+
+
 def pick_rules(scenes: int) -> Callable[[ShortPlans], str | None]:
     """What the schema can't check: scene numbers that exist, short hooks, no repeats."""
 
     def check(plans: ShortPlans) -> str | None:
-        problems = []
-        for n, short in enumerate(plans.shorts, start=1):
-            if unknown := sorted({s for s in short.scenes if not 1 <= s <= scenes}):
-                problems.append(f"short {n} names scene {unknown[0]}; the script has {scenes}")
-            if words(short.hook) > HOOK_WORDS:
-                problems.append(f"short {n}'s hook is over {HOOK_WORDS} words")
-        titles = [short.title.casefold() for short in plans.shorts]
-        if len(set(titles)) < len(titles):
-            problems.append("two shorts have the same title: pick different moments")
-        return "; ".join(problems) or None
+        problems = [
+            f"short {n} names scene {unknown[0]}; the script has {scenes}"
+            for n, short in enumerate(plans.shorts, start=1)
+            if (unknown := sorted({s for s in short.scenes if not 1 <= s <= scenes}))
+        ]
+        return "; ".join(problems + idea_problems(plans.shorts)) or None
 
     return check
 

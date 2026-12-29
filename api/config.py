@@ -65,6 +65,7 @@ class Settings(BaseSettings):
             "research_worker": self.model_research,
             "fact_check": self.model_fact_check,
             "plan_episodes": self.model_plan,
+            "plan_shorts": self.model_plan,
             "write_script": self.model_script,
             "pick_shorts": self.model_script,
             "write_scene": self.model_visuals,

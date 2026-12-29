@@ -71,10 +71,10 @@ class StepEvent(EventBase):
 
 
 class DecisionEvent(EventBase):
-    """Single video or series, and why."""
+    """Single video or series, and why; or shorts only, as the person asked."""
 
     type: Literal["decision"] = "decision"
-    format: Literal["single", "series"]
+    format: Literal["single", "series", "shorts"]
     videos: int
     reason: str
     signals: list[DecisionSignal] = Field(default_factory=list)

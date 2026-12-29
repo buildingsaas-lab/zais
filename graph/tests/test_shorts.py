@@ -8,7 +8,14 @@ from langgraph.types import Command
 
 from graph.checkpointer import serializer
 from graph.nodes.write_script import SHORT_SECTION
-from graph.schemas import ReviewDecision, ScriptScene, ShortPlan, ShortPlans, VideoInput
+from graph.schemas import (
+    ReviewDecision,
+    ScriptScene,
+    ShortIdea,
+    ShortPlan,
+    ShortPlans,
+    VideoInput,
+)
 from graph.script_graph import ScriptGraph, build_script_graph
 from graph.state import ScriptContext
 from graph.tests.fakes import ScriptedModels
@@ -28,11 +35,20 @@ CONFIG: Any = {"configurable": {"thread_id": "script-job-1"}}
 WITH_SHORTS = VIDEO.model_copy(update={"shorts": True})
 PLAN = SHORT_PLAN
 SHORT = VideoInput(
-    **VIDEO.model_dump(exclude={"format", "short", "excerpt", "video_id"}),
+    **VIDEO.model_dump(exclude={"format", "short", "excerpt", "video_id", "stand_alone"}),
     video_id="v-short",
     format="short",
     short=PLAN,
     excerpt=["Pausing word word word."],
+)
+# A shorts-only topic's short: no long video, so no excerpt, and the title is its own.
+STAND_ALONE = VideoInput(
+    **VIDEO.model_dump(exclude={"format", "short", "excerpt", "video_id", "title", "stand_alone"}),
+    video_id="v-alone",
+    title=PLAN.title,
+    format="short",
+    short=ShortIdea(**PLAN.model_dump(exclude={"scenes"})),
+    stand_alone=True,
 )
 
 
@@ -117,7 +133,21 @@ async def test_a_short_is_written_as_one_section_from_its_hook(graph: ScriptGrap
     assert scenes[0].claims[0].source_id == "src-1"
     prompt = str(models.calls[0][0].content)
     assert PLAN.hook in prompt and "Pausing word word word." in prompt
+    assert "the full video is on the channel" in prompt
     assert "Pick up to" not in prompt
+
+
+async def test_a_stand_alone_short_is_written_from_the_facts_alone(graph: ScriptGraph) -> None:
+    models = ScriptedModels(short_draft(40, 40, 30))
+
+    await run(graph, models, {"video": STAND_ALONE, "facts": SCRIPT_FACTS})
+
+    state = await graph.aget_state(CONFIG)
+    assert state.next == ("review_script",)
+    assert [scene.section for scene in state.values["scenes"]] == [SHORT_SECTION] * 3
+    prompt = str(models.calls[0][0].content)
+    assert PLAN.hook in prompt and "there is no long video" in prompt
+    assert "full video" not in prompt and "comes from the YouTube video" not in prompt
 
 
 async def test_a_short_over_a_minute_goes_back_to_the_writer(graph: ScriptGraph) -> None:
