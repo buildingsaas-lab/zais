@@ -69,6 +69,7 @@ export type MockTopic = Omit<
   | "research"
   | "fact_check_note"
   | "video_count"
+  | "shorts_only"
 > & {
   format: TopicFormat;
   /** Shown as-is until the API supplies it; avoids clock reads during prerender. */

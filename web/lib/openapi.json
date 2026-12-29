@@ -160,7 +160,7 @@
         "type": "object"
       },
       "DecisionEvent": {
-        "description": "Single video or series, and why.",
+        "description": "Single video or series, and why; or shorts only, as the person asked.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -170,7 +170,8 @@
           "format": {
             "enum": [
               "single",
-              "series"
+              "series",
+              "shorts"
             ],
             "title": "Format",
             "type": "string"
@@ -1716,7 +1717,7 @@
         "type": "object"
       },
       "ShortMoment": {
-        "description": "The moment of the long video's script a short was picked for.",
+        "description": "What a short was planned as: the moment of its long video's script it was picked for\n(`scenes`), or, for a stand-alone short of a shorts-only topic, its idea alone (no scenes).",
         "properties": {
           "hook": {
             "title": "Hook",
@@ -1741,8 +1742,7 @@
         "required": [
           "hook",
           "idea",
-          "why",
-          "scenes"
+          "why"
         ],
         "title": "ShortMoment",
         "type": "object"
@@ -1881,6 +1881,11 @@
             ],
             "title": "Budget Usd"
           },
+          "shorts_only": {
+            "default": false,
+            "title": "Shorts Only",
+            "type": "boolean"
+          },
           "target_minutes": {
             "default": 25,
             "description": "Target length of one video",
@@ -1903,11 +1908,13 @@
         "type": "object"
       },
       "TopicDecision": {
+        "description": "Single video or series, by the rubric; or shorts, when the person asked for shorts only\n(then `videos` is the most shorts the plan may have, and there is no rubric).",
         "properties": {
           "format": {
             "enum": [
               "single",
-              "series"
+              "series",
+              "shorts"
             ],
             "title": "Format",
             "type": "string"
@@ -2017,6 +2024,11 @@
               "sources": 0
             }
           },
+          "shorts_only": {
+            "default": false,
+            "title": "Shorts Only",
+            "type": "boolean"
+          },
           "status": {
             "$ref": "#/components/schemas/Status"
           },
@@ -2053,6 +2065,7 @@
           "status",
           "audience",
           "target_minutes",
+          "shorts_only",
           "format",
           "created_at",
           "updated_at",
@@ -2067,9 +2080,11 @@
         "type": "object"
       },
       "TopicFormat": {
+        "description": "One long video, a series of them, or (asked for on the New topic form) stand-alone shorts.",
         "enum": [
           "single",
-          "series"
+          "series",
+          "shorts"
         ],
         "title": "TopicFormat",
         "type": "string"
@@ -2103,6 +2118,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "shorts_only": {
+            "default": false,
+            "title": "Shorts Only",
+            "type": "boolean"
           },
           "status": {
             "$ref": "#/components/schemas/Status"
@@ -2324,7 +2344,7 @@
         "type": "object"
       },
       "VideoFormat": {
-        "description": "A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one.",
+        "description": "A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one or,\nin a shorts-only topic, standing on its own.",
         "enum": [
           "long",
           "short"

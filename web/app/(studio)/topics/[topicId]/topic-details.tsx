@@ -82,15 +82,27 @@ function TopicHeader({
 }
 
 function formatLabel(format: TopicFormat, videos: number): string {
+  if (format === "shorts") return `Shorts only · ${videos} shorts`;
   return format === "series" ? `Series · ${videos} videos` : "Single video";
+}
+
+/** "Series · 3 videos · intermediate devs · ~25 min each", or the same while it's analyzed. */
+function topicSummary(topic: TopicDetail): string {
+  const audience = topic.audience.toLowerCase();
+  const { decision } = topic;
+  if (topic.shorts_only) {
+    const what = decision ? formatLabel("shorts", topic.videos.length) : "Being analyzed · shorts only";
+    return `${what} · ${audience} · 9:16, under 1 min each`;
+  }
+  return decision
+    ? `${formatLabel(decision.format, decision.videos)} · ${audience} · ~${topic.target_minutes} min each`
+    : `Being analyzed · ${audience} · ~${topic.target_minutes} min videos`;
 }
 
 /** A topic from the API: its decision, research pack and planned videos, once analyzed. */
 function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
   const { decision } = topic;
-  const summary = decision
-    ? `${formatLabel(decision.format, decision.videos)} · ${topic.audience.toLowerCase()} · ~${topic.target_minutes} min each`
-    : `Being analyzed · ${topic.audience.toLowerCase()} · ~${topic.target_minutes} min videos`;
+  const summary = topicSummary(topic);
   const analysisHref = `/topics/${topic.id}/analyzing`;
 
   return (
@@ -109,7 +121,7 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
         <Card className="min-w-0 flex-[2_1_32rem]">
           <CardHeader>
             <CardTitle className="text-base font-semibold">
-              <h2>Videos</h2>
+              <h2>{topic.shorts_only ? "Shorts" : "Videos"}</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -121,7 +133,9 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
               </ol>
             ) : (
               <p className="text-[13px] text-muted-foreground">
-                No videos yet. Research and the episode plan add them, one per planned video.
+                {topic.shorts_only
+                  ? "No shorts yet. Research and the shorts plan add them, up to 3."
+                  : "No videos yet. Research and the episode plan add them, one per planned video."}
               </p>
             )}
           </CardContent>
@@ -135,7 +149,7 @@ function AnalyzedTopic({ topic }: { topic: TopicDetail }) {
               href={`/topics/${topic.id}/research`}
             />
           )}
-          {decision ? (
+          {topic.shorts_only ? null : decision ? (
             <DecisionCard
               format={decision.format}
               signals={decision.signals}

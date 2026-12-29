@@ -18,8 +18,9 @@ export type VideoPage = {
     episode: number;
     title: string;
     stages: Record<Stage, Status>;
-    /** A short: the long video it was cut from, and the moment it tells. */
-    short?: { parent: VideoRef; moment: ShortMoment | null };
+    /** A short: the long video it was made from (none for a shorts-only topic's short), and
+     * what it was planned as. */
+    short?: { parent: VideoRef | null; moment: ShortMoment | null };
     /** A long video's shorts. */
     shorts?: VideoRef[];
   };
@@ -47,7 +48,8 @@ export async function loadVideo(
       episode: video.episode,
       title: video.title,
       stages: video.stages,
-      short: video.parent ? { parent: video.parent, moment: video.short ?? null } : undefined,
+      short:
+        video.format === "short" ? { parent: video.parent ?? null, moment: video.short ?? null } : undefined,
       shorts: video.shorts ?? [],
     },
     isSample: false,

@@ -74,37 +74,49 @@ async function LiveScript({ page }: { page: VideoPage }) {
         topic={topic}
         video={video}
         stage="script"
-        summary={liveSummary(view, Boolean(video.short))}
+        summary={liveSummary(view, video.short ? (video.short.parent ? "short" : "stand-alone") : "long")}
         actions={actions}
       />
-      {video.short?.moment && <ShortMomentCard moment={video.short.moment} />}
+      {video.short?.moment && (
+        <ShortMomentCard moment={video.short.moment} standsAlone={!video.short.parent} />
+      )}
       <ScriptReview script={view} job={job ?? null} kind={videoKind(video)} />
     </>
   );
 }
 
 function videoKind(video: VideoPage["video"]): VideoKind {
-  if (video.short) return "short";
+  if (video.short) return video.short.parent ? "short" : "stand-alone-short";
   return (video.shorts ?? []).length > 0 ? "long-with-shorts" : "long";
 }
 
-/** What a short tells: the hook it opens on, why the moment works, and where it comes from. */
-function ShortMomentCard({ moment }: { moment: ShortMoment }) {
-  const from = moment.scenes.length === 1 ? "scene" : "scenes";
+/** What a short tells: the hook it opens on, why it works, and where it comes from: a moment
+ * of its long video, or (a shorts-only topic's short) one idea from the research pack. */
+function ShortMomentCard({ moment, standsAlone }: { moment: ShortMoment; standsAlone: boolean }) {
+  const scenes = moment.scenes ?? [];
+  const from = scenes.length === 1 ? "scene" : "scenes";
   return (
     <Card className="max-w-xl">
       <CardHeader>
         <CardTitle className="text-base font-semibold">
-          <h2>The moment</h2>
+          <h2>{standsAlone ? "The idea" : "The moment"}</h2>
         </CardTitle>
         <CardDescription>
-          From the long video&apos;s {from} {moment.scenes.join(", ")} · written for 9:16, up to 60 s
+          {standsAlone
+            ? "Stands on its own, from the topic's checked facts · written for 9:16, up to 60 s"
+            : `From the long video's ${from} ${scenes.join(", ")} · written for 9:16, up to 60 s`}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <dl className="grid gap-2 text-sm sm:grid-cols-[6rem_1fr]">
           <dt className="text-muted-foreground">Hook</dt>
           <dd className="font-medium">{moment.hook}</dd>
+          {standsAlone && (
+            <>
+              <dt className="text-muted-foreground">Idea</dt>
+              <dd>{moment.idea}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">Why it works</dt>
           <dd>{moment.why}</dd>
         </dl>
@@ -113,8 +125,15 @@ function ShortMomentCard({ moment }: { moment: ShortMoment }) {
   );
 }
 
-function liveSummary(script: ScriptView, isShort: boolean): string {
-  const source = isShort ? "from its long video's moment" : "uses the topic's shared research pack";
+const SOURCES = {
+  long: "uses the topic's shared research pack",
+  short: "from its long video's moment",
+  "stand-alone": "from the topic's research pack",
+} as const;
+
+function liveSummary(script: ScriptView, kind: keyof typeof SOURCES): string {
+  const isShort = kind !== "long";
+  const source = SOURCES[kind];
   if (script.status === "running") return `Writing the script · ${source}`;
   if (script.scenes.length === 0) return `No script yet · ${source}`;
   const words = script.scenes.reduce((total, scene) => total + countWords(scene.narration), 0);

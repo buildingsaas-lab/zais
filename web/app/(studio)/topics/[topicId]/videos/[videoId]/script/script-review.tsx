@@ -47,7 +47,7 @@ export function ScriptReview({
   kind: VideoKind;
 }) {
   const videoId = script.video_id;
-  if (script.status === "running" && job) return <Writing job={job} isShort={kind === "short"} />;
+  if (script.status === "running" && job) return <Writing job={job} kind={kind} />;
   if (script.status === "not_started" || script.status === "failed") {
     return (
       <NoScript
@@ -87,12 +87,16 @@ export function ScriptReview({
 }
 
 /** What a video's script is written as, and whether it may still ask for shorts. */
-export type VideoKind = "short" | "long" | "long-with-shorts";
+/** A short made from a long video, a shorts-only topic's short, or a long video (that may have
+ * its shorts already). */
+export type VideoKind = "short" | "stand-alone-short" | "long" | "long-with-shorts";
 
-const HOW_IT_IS_WRITTEN: Record<"short" | "long", string> = {
+const HOW_IT_IS_WRITTEN: Record<Exclude<VideoKind, "long-with-shorts">, string> = {
   long: "Zais writes the script from the topic's research pack, one outline section at a time, then waits for your review.",
   short:
     "Zais writes the short from its moment in the long video: 2 to 4 scenes that open on the hook, up to 60 seconds, then waits for your review.",
+  "stand-alone-short":
+    "Zais writes the short from the topic's research pack: 2 to 4 scenes that open on the hook and land one idea, up to 60 seconds, then waits for your review.",
 };
 
 function NoScript({
@@ -123,7 +127,7 @@ function NoScript({
           <h2>{error ? "Writing the script failed" : "No script yet"}</h2>
         </CardTitle>
         <CardDescription>
-          {error ?? HOW_IT_IS_WRITTEN[kind === "short" ? "short" : "long"]}
+          {error ?? HOW_IT_IS_WRITTEN[kind === "long-with-shorts" ? "long" : kind]}
         </CardDescription>
       </CardHeader>
       <CardContent className="gap-3">
@@ -158,8 +162,15 @@ function NoScript({
   );
 }
 
+const WRITING: Record<Exclude<VideoKind, "long-with-shorts">, string> = {
+  long: "One outline section at a time, then a check that every fact has a source.",
+  short: "From its moment, then a check that every fact has a source.",
+  "stand-alone-short": "From the research pack, then a check that every fact has a source.",
+};
+
 /** Live progress while the script is written; the page reloads when it's ready for review. */
-function Writing({ job, isShort }: { job: JobDetail; isShort: boolean }) {
+function Writing({ job, kind }: { job: JobDetail; kind: VideoKind }) {
+  const isShort = kind === "short" || kind === "stand-alone-short";
   const router = useRouter();
   const records = useJobEvents(job);
   const state = jobState(records);
@@ -180,9 +191,7 @@ function Writing({ job, isShort }: { job: JobDetail; isShort: boolean }) {
           <h2>{isShort ? "Writing the short" : "Writing the script"}</h2>
         </CardTitle>
         <CardDescription>
-          {isShort
-            ? "From its moment, then a check that every fact has a source."
-            : "One outline section at a time, then a check that every fact has a source."}{" "}
+          {WRITING[kind === "long-with-shorts" ? "long" : kind]}{" "}
           You can leave this page; it waits for your review when it&apos;s done.
         </CardDescription>
       </CardHeader>

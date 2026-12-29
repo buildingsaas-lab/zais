@@ -526,7 +526,7 @@ export interface components {
         };
         /**
          * DecisionEvent
-         * @description Single video or series, and why.
+         * @description Single video or series, and why; or shorts only, as the person asked.
          */
         DecisionEvent: {
             /**
@@ -538,7 +538,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "single" | "series";
+            format: "single" | "series" | "shorts";
             /** Reason */
             reason: string;
             /** Signals */
@@ -1130,7 +1130,8 @@ export interface components {
         };
         /**
          * ShortMoment
-         * @description The moment of the long video's script a short was picked for.
+         * @description What a short was planned as: the moment of its long video's script it was picked for
+         *     (`scenes`), or, for a stand-alone short of a shorts-only topic, its idea alone (no scenes).
          */
         ShortMoment: {
             /** Hook */
@@ -1138,7 +1139,7 @@ export interface components {
             /** Idea */
             idea: string;
             /** Scenes */
-            scenes: number[];
+            scenes?: number[];
             /** Why */
             why: string;
         };
@@ -1214,6 +1215,11 @@ export interface components {
             /** Budget Usd */
             budget_usd?: number | null;
             /**
+             * Shorts Only
+             * @default false
+             */
+            shorts_only: boolean;
+            /**
              * Target Minutes
              * @description Target length of one video
              * @default 25
@@ -1222,13 +1228,17 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** TopicDecision */
+        /**
+         * TopicDecision
+         * @description Single video or series, by the rubric; or shorts, when the person asked for shorts only
+         *     (then `videos` is the most shorts the plan may have, and there is no rubric).
+         */
         TopicDecision: {
             /**
              * Format
              * @enum {string}
              */
-            format: "single" | "series";
+            format: "single" | "series" | "shorts";
             /** Reason */
             reason: string;
             /** Signals */
@@ -1268,6 +1278,11 @@ export interface components {
              *     }
              */
             research: components["schemas"]["ResearchSummary"];
+            /**
+             * Shorts Only
+             * @default false
+             */
+            shorts_only: boolean;
             status: components["schemas"]["Status"];
             /** Target Minutes */
             target_minutes: number;
@@ -1288,9 +1303,10 @@ export interface components {
         };
         /**
          * TopicFormat
+         * @description One long video, a series of them, or (asked for on the New topic form) stand-alone shorts.
          * @enum {string}
          */
-        TopicFormat: "single" | "series";
+        TopicFormat: "single" | "series" | "shorts";
         /** TopicSummary */
         TopicSummary: {
             /** Audience */
@@ -1308,6 +1324,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Shorts Only
+             * @default false
+             */
+            shorts_only: boolean;
             status: components["schemas"]["Status"];
             /** Target Minutes */
             target_minutes: number;
@@ -1396,7 +1417,8 @@ export interface components {
         };
         /**
          * VideoFormat
-         * @description A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one.
+         * @description A long video is 16:9 for YouTube; a short is 9:16, at most 60 s, made from a long one or,
+         *     in a shorts-only topic, standing on its own.
          * @enum {string}
          */
         VideoFormat: "long" | "short";

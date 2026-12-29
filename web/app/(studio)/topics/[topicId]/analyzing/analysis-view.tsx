@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { ANALYSIS_STEPS, type AnalysisState, analysisState } from "@/lib/analysis";
+import { analysisSteps, type AnalysisState, analysisState } from "@/lib/analysis";
 import type { JobDetail, Status } from "@/lib/api";
 import { formatClock } from "@/lib/format";
 import { useJobCommands } from "@/lib/job-commands";
@@ -24,7 +24,8 @@ type JobState = ReturnType<typeof jobState>;
 function headline(
   job: JobState,
   elapsed: number,
-  liveWorkers: number | null
+  liveWorkers: number | null,
+  shortsOnly: boolean
 ): { status: Status; text: string } {
   const took = formatClock(elapsed);
   if (job.status === "not_started" && liveWorkers === 0) {
@@ -35,7 +36,9 @@ function headline(
   }
   if (job.status === "running") return { status: "running", text: `Analyzing · ${took} elapsed` };
   if (job.stopReason === "over_budget") return { status: "needs_you", text: "Paused · over budget" };
-  if (job.status === "done") return { status: "done", text: `Episode plan ready · took ${took}` };
+  if (job.status === "done") {
+    return { status: "done", text: `${shortsOnly ? "Shorts" : "Episode"} plan ready · took ${took}` };
+  }
   if (job.stopReason === "cancelled") return { status: "failed", text: "Cancelled" };
   return { status: "failed", text: `Failed · ${job.message ?? "unknown error"}` };
 }
@@ -44,10 +47,13 @@ function headline(
 export function AnalysisView({
   topicId,
   topicTitle,
+  shortsOnly,
   job,
 }: {
   topicId: string;
   topicTitle: string;
+  /** Only stand-alone shorts: the analysis plans shorts, not episodes. */
+  shortsOnly: boolean;
   job: JobDetail;
 }) {
   const records = useJobEvents(job);
@@ -60,7 +66,7 @@ export function AnalysisView({
   const lastAt = records.at(-1)?.event.at;
   const isQueued = current.status === "not_started";
   const liveWorkers = useLiveWorkers(isQueued);
-  const { status, text } = headline(current, lastAt ? sinceStart(lastAt) : 0, liveWorkers);
+  const { status, text } = headline(current, lastAt ? sinceStart(lastAt) : 0, liveWorkers, shortsOnly);
   const isActive = isQueued || current.status === "running";
   const isPaused = current.status === "needs_you" && current.stopReason === "over_budget";
   const topicHref = `/topics/${topicId}`;
@@ -76,7 +82,9 @@ export function AnalysisView({
             </p>
             <h1 className="mt-1.5 text-[28px] font-semibold tracking-tight">{topicTitle}</h1>
             <p className="mt-1 text-muted-foreground">
-              You can leave this page. The decision, research and episode plan are saved on the topic.
+              {shortsOnly
+                ? "You can leave this page. The research and shorts plan are saved on the topic."
+                : "You can leave this page. The decision, research and episode plan are saved on the topic."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -120,7 +128,7 @@ export function AnalysisView({
         <Card className="min-w-0 flex-[2_1_32rem] py-2">
           <CardContent>
             <ol>
-              {ANALYSIS_STEPS.map((step, index) => (
+              {analysisSteps(shortsOnly).map((step, index) => (
                 <li key={step.key} className="flex gap-4 border-t py-4 first:border-t-0">
                   <StepMarker status={state.steps[step.key]} number={index + 1} />
                   <div className="flex min-w-0 flex-1 flex-col gap-2.5">
@@ -288,16 +296,21 @@ function StepBadge({ status }: { status: Status }) {
   return <StatusBadge status={status} />;
 }
 
+function formatBadge(format: NonNullable<AnalysisState["decision"]>["format"], videos: number): string {
+  if (format === "shorts") return `Shorts only · up to ${videos}`;
+  return format === "series" ? `Series · ${videos} videos` : "Single video";
+}
+
 function Decision({ state }: { state: AnalysisState }) {
   if (!state.decision) return null;
   const { format, videos, reason, signals } = state.decision;
   return (
     <div className="flex flex-col gap-3 rounded-md border bg-zinc-50 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <Badge>{format === "series" ? `Series · ${videos} videos` : "Single video"}</Badge>
+        <Badge>{formatBadge(format, videos)}</Badge>
         <span className="text-muted-foreground">{reason}</span>
       </div>
-      <DecisionSignals signals={signals} />
+      {signals.length > 0 && <DecisionSignals signals={signals} />}
     </div>
   );
 }

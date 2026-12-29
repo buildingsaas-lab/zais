@@ -64,7 +64,7 @@ export function VideoHeader({
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
-          {video.short ? (
+          {video.short?.parent ? (
             <>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
@@ -78,6 +78,10 @@ export function VideoHeader({
                 <BreadcrumbPage>Short {video.episode}</BreadcrumbPage>
               </BreadcrumbItem>
             </>
+          ) : video.short ? (
+            <BreadcrumbItem>
+              <BreadcrumbPage>Short {video.episode}</BreadcrumbPage>
+            </BreadcrumbItem>
           ) : (
             <BreadcrumbItem>
               <BreadcrumbPage>Ep {video.episode}</BreadcrumbPage>
@@ -91,7 +95,7 @@ export function VideoHeader({
             <h1 className="text-[26px] font-semibold tracking-tight">{videoTitle(topic, video)}</h1>
             {video.short && (
               <Badge variant="outline" className="text-zinc-700">
-                Short · 9:16 · from Ep {video.short.parent.episode}
+                {video.short.parent ? `Short · 9:16 · from Ep ${video.short.parent.episode}` : "Short · 9:16"}
               </Badge>
             )}
           </div>
